@@ -137,3 +137,15 @@ test('ScanRuler 0.11.2 curvature readings, context menus and edited-copy notices
     assert.doesNotMatch(s, /Mesh Tools|workspace measures/)
   }
 })
+
+test('ScanRuler 0.11.4 translates nested reduction progress and stale preview measurements', () => {
+  const { tr } = load().window.scanrulerRu
+  const phase = tr('Reducing — pass 2, 6 points pinned: measuring scan to reduced mesh — 12 of 50 points')
+  assert.match(phase, /проход 2/)
+  assert.match(phase, /закреплено точек: 6/)
+  assert.match(phase, /12 из 50/)
+  assert.doesNotMatch(phase, /[a-z]/i)
+  const preview = tr('1,024 triangles, edges left up to 1.25 mm; moved by up to 0.75 mm; 4 vertices beyond the scan stay. The settings have changed since: press Update.')
+  assert.match(preview, /1,024.+1\.25 мм.+0\.75 мм.+4\..+Обновите предпросмотр/)
+  assert.doesNotMatch(preview, /[a-z]/i)
+})
