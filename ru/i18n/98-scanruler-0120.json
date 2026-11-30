@@ -53,7 +53,7 @@
   "{0} units along {1} ({2} pitch)": "Изменение числа секций: {0}, направление {1}, шаг {2}",
   "Put {0} units in along {1}, {2} apart — the part now reaches {3} along {4}. Ctrl+Z puts it back.": "Добавлено секций: {0}. Направление: {1}, шаг: {2}. Новая длина по {4}: {3}. Для отмены нажмите Ctrl+Z.",
   "Took {0} units out along {1}, {2} apart — the part now reaches {3} along {4}. Ctrl+Z puts it back.": "Удалено секций: {0}. Направление: {1}, шаг: {2}. Новая длина по {4}: {3}. Для отмены нажмите Ctrl+Z.",
-  "{0} created — the {1} stays in hand for the next one; Esc or Cancel puts it down.": "Создан элемент «{0}». Инструмент «{1}» готов к следующему построению. Для выхода нажмите Esc или «Отмена».",
+  "{0} created — the {1} stays in hand for the next one; Esc or Cancel puts it down.": "{0} — построение завершено. Чтобы создать следующий элемент, используйте инструмент «{1}». Для выхода нажмите Esc или «Отмена».",
   "{0} × {1} mm patch": "Размер участка: {0} × {1} мм",
   "{0} × {1} in patch": "Размер участка: {0} × {1} дюйм"
 }
