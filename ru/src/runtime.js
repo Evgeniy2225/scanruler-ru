@@ -152,6 +152,42 @@
     if (n.nodeValue !== out) n.nodeValue = out
   }
   function trText(el, s) {
+    // A help paragraph may start with an article outside its bold opening term.
+    // Translate the pair together, keeping the original nodes for React.
+    var block = el.nodeName === 'B' ? el.parentNode : el
+    if (block && (block.nodeName === 'P' || block.nodeName === 'SMALL')) {
+      var article = block.firstChild
+      var term = article && article.nextSibling
+      if (article && article.nodeType === 3 && term && term.nodeName === 'B' &&
+          term.childNodes.length === 1 && term.firstChild.nodeType === 3) {
+        var prefix = norm(srcOf(article))
+        if (prefix === 'A' || prefix === 'An') {
+          var opening = exact.get(prefix + ' ' + norm(srcOf(term.firstChild)))
+          if (opening && el === term) return opening
+          if (opening && el === block && s === srcOf(article)) return ''
+        }
+      }
+    }
+    // In the Firefox recovery instructions these join code values; elsewhere
+    // "in" can be the inch unit and must keep its usual translation.
+    var word = norm(s)
+    if ((word === 'is' || word === 'in') && el.nodeName === 'P' && el.querySelector('code') &&
+        el.querySelector('code').textContent === 'webgl.disabled') {
+      return s.replace(word, word === 'is' ? 'имеет значение' : 'на странице')
+    }
+    // The repeat tool counts sections; the identically named setting selects measurement units.
+    if (word === 'Units' && el.closest) {
+      var card = el.closest('.infocard')
+      var heading = card && card.querySelector('b')
+      if (el.closest('[data-test="pattern-units"]') || (heading && srcOf(heading.firstChild) === 'Magic extend')) {
+        return s.replace(word, 'Секции')
+      }
+    }
+    if (el.getAttribute && el.getAttribute('data-test') === 'pattern-found') {
+      if (word === 'every') return s.replace(word, 'с шагом')
+      if (word === '— about') return s.replace(word, '— примерно')
+      if (word === 'units') return s.replace(word, 'шт.')
+    }
     // "From" selects how a scale is defined here; elsewhere it is a range's start.
     if (norm(s) === 'From' && el.closest && el.closest('[data-test="scale-box"]')) {
       return s.replace('From', 'Способ задания')
