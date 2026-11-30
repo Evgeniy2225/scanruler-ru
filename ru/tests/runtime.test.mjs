@@ -149,3 +149,21 @@ test('ScanRuler 0.11.4 translates nested reduction progress and stale preview me
   assert.match(preview, /1,024.+1\.25 мм.+0\.75 мм.+4\..+Обновите предпросмотр/)
   assert.doesNotMatch(preview, /[a-z]/i)
 })
+
+test('reviewed labels preserve product names, STEP volume and file details', () => {
+  const { tr } = load().window.scanrulerRu
+  assert.equal(tr('Solid Edge'), 'Solid Edge')
+  assert.equal(tr('The file holds 12.5 mm³ of solid.'), 'Объём твёрдых тел в файле: 12.5 мм³.')
+  assert.match(tr('The file holds 12.5 mm³ of solid, and faces without an inside — a surface body.'), /12\.5 мм³\..*поверхностное тело/)
+  assert.match(tr('Invalid OBJ face index on line 184.'), /строке 184 файла OBJ/)
+  assert.equal(tr('No reference loaded'), 'Эталон не загружен')
+})
+
+test('ScanRuler 0.12.0 reports section counts, pitch and edited length', () => {
+  const { tr } = load().window.scanrulerRu
+  assert.equal(tr('Magic extend'), 'Повторяющиеся секции')
+  assert.equal(tr('−1 unit along X (10 mm pitch)'), 'Изменение числа секций: −1, направление X, шаг 10 мм')
+  assert.equal(tr('Magic extend: repeats along X every 10.00 mm, about 4 units — and along Z.'), 'Направление повторения: X. Шаг: 10.00 мм. Примерное число секций: 4. Другие направления: Z.')
+  assert.match(tr('Took 1 unit out along X, 10.00 mm apart — the part now reaches 42.00 mm along X. Ctrl+Z puts it back.'), /Удалено секций: 1.+42.00 мм/)
+  assert.equal(tr('50.00 × 50.00 mm patch'), 'Размер участка: 50.00 × 50.00 мм')
+})
