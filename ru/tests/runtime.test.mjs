@@ -165,5 +165,6 @@ test('ScanRuler 0.12.0 reports section counts, pitch and edited length', () => {
   assert.equal(tr('−1 unit along X (10 mm pitch)'), 'Изменение числа секций: −1, направление X, шаг 10 мм')
   assert.equal(tr('Magic extend: repeats along X every 10.00 mm, about 4 units — and along Z.'), 'Направление повторения: X. Шаг: 10.00 мм. Примерное число секций: 4. Другие направления: Z.')
   assert.match(tr('Took 1 unit out along X, 10.00 mm apart — the part now reaches 42.00 mm along X. Ctrl+Z puts it back.'), /Удалено секций: 1.+42.00 мм/)
+  assert.match(tr('Plane 1 created — the plane stays in hand for the next one; Esc or Cancel puts it down.'), /^Плоскость 1 — построение завершено\./)
   assert.equal(tr('50.00 × 50.00 mm patch'), 'Размер участка: 50.00 × 50.00 мм')
 })
