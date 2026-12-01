@@ -168,3 +168,11 @@ test('ScanRuler 0.12.0 reports section counts, pitch and edited length', () => {
   assert.match(tr('Plane 1 created — the plane stays in hand for the next one; Esc or Cancel puts it down.'), /^Плоскость 1 — построение завершено\./)
   assert.equal(tr('50.00 × 50.00 mm patch'), 'Размер участка: 50.00 × 50.00 мм')
 })
+
+test('ScanRuler 0.12.1 keeps PDF names, page counts and wall limits', () => {
+  const { tr } = load().window.scanrulerRu
+  assert.equal(tr('Image loaded — page 1 of 3 of sketch.v2.pdf.'), 'Загружено изображение с первой страницы файла «sketch.v2.pdf». Всего страниц: 3.')
+  assert.match(tr('⚠ panel.pdf has no scanned image on its first page — this reads scans saved as PDF, not drawings made of lines and text.'), /^⚠ На первой странице файла «panel.pdf»/)
+  assert.equal(tr('Scaled ×0.25, walls kept to 0.8 mm, tops and bottoms to 0.6 mm'), 'Масштаб ×0.25. Мин. толщина стенок: 0.8 мм, верха и дна: 0.6 мм')
+  assert.equal(tr('From a body'), 'От тела')
+})

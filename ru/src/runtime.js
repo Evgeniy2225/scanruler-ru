@@ -175,6 +175,13 @@
         el.querySelector('code').textContent === 'webgl.disabled') {
       return s.replace(word, word === 'is' ? 'имеет значение' : 'на странице')
     }
+    if ((word === 'The' || word === 'wall') && el.closest) {
+      var scaleCard = el.closest('.infocard')
+      var scaleHeading = scaleCard && scaleCard.querySelector('b')
+      if (scaleHeading && scaleHeading.firstChild && srcOf(scaleHeading.firstChild) === 'Scaling a part, its walls kept printable') {
+        return s.replace(word, word === 'The' ? 'Параметр' : '«Мин. толщина стенки»')
+      }
+    }
     // The repeat tool counts sections; the identically named setting selects measurement units.
     if (word === 'Units' && el.closest) {
       var card = el.closest('.infocard')
