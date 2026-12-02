@@ -176,3 +176,13 @@ test('ScanRuler 0.12.1 keeps PDF names, page counts and wall limits', () => {
   assert.equal(tr('Scaled ×0.25, walls kept to 0.8 mm, tops and bottoms to 0.6 mm'), 'Масштаб ×0.25. Мин. толщина стенок: 0.8 мм, верха и дна: 0.6 мм')
   assert.equal(tr('From a body'), 'От тела')
 })
+
+test('ScanRuler 0.12.2 origin rows name the selected plane and construction field', () => {
+  const { tr } = load().window.scanrulerRu
+  for (const plane of ['XY', 'XZ', 'YZ']) {
+    assert.equal(tr('Hide the ' + plane + ' plane'), 'Скрыть плоскость ' + plane)
+    assert.equal(tr('Let the ' + plane + ' plane go'), 'Снять выбор плоскости ' + plane)
+    assert.equal(tr('Take the ' + plane + ' plane as Plane'), 'Выбрать плоскость ' + plane + ' для поля «Плоскость»')
+  }
+  assert.equal(tr('No mesh loaded'), 'Сетка не загружена')
+})

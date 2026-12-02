@@ -168,6 +168,11 @@
         }
       }
     }
+    var word = norm(s)
+    if (word === ', a' && el.nodeName === 'P' && el.firstChild &&
+        el.firstChild.nodeName === 'B' && srcOf(el.firstChild.firstChild) === 'Flip all') {
+      return s.replace(', a', ',')
+    }
     // In the Firefox recovery instructions these join code values; elsewhere
     // "in" can be the inch unit and must keep its usual translation.
     var word = norm(s)
