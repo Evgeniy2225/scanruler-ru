@@ -161,7 +161,7 @@
       if (article && article.nodeType === 3 && term && term.nodeName === 'B' &&
           term.childNodes.length === 1 && term.firstChild.nodeType === 3) {
         var prefix = norm(srcOf(article))
-        if (prefix === 'A' || prefix === 'An') {
+        if (prefix === 'A' || prefix === 'An' || (prefix === 'The' && srcOf(term.firstChild) === 'tolerance')) {
           var opening = exact.get(prefix + ' ' + norm(srcOf(term.firstChild)))
           if (opening && el === term) return opening
           if (opening && el === block && s === srcOf(article)) return ''
@@ -173,9 +173,12 @@
         el.firstChild.nodeName === 'B' && srcOf(el.firstChild.firstChild) === 'Flip all') {
       return s.replace(', a', ',')
     }
+    if (word === 'is' && el.nodeName === 'P' && el.firstChild && el.firstChild.nodeType === 3 &&
+        srcOf(el.firstChild).trim().startsWith('Every point of the surface moved along its normal')) {
+      return s.replace(word, 'диаметр увеличится до')
+    }
     // In the Firefox recovery instructions these join code values; elsewhere
     // "in" can be the inch unit and must keep its usual translation.
-    var word = norm(s)
     if ((word === 'is' || word === 'in') && el.nodeName === 'P' && el.querySelector('code') &&
         el.querySelector('code').textContent === 'webgl.disabled') {
       return s.replace(word, word === 'is' ? 'имеет значение' : 'на странице')

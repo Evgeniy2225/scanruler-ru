@@ -186,3 +186,22 @@ test('ScanRuler 0.12.2 origin rows name the selected plane and construction fiel
   }
   assert.equal(tr('No mesh loaded'), 'Сетка не загружена')
 })
+
+test('open-mesh notices keep counts, dimensions and the direction of thickening', () => {
+  const { tr } = load().window.scanrulerRu
+  for (const [source, expected] of [
+    ['The mesh is an open surface — 1 open rim — so it is thickened into a solid: a second skin 20 mm inward, and a wall round every rim.', /Граничных контуров: 1.*20 мм.*внутрь/],
+    ['The mesh is an open surface — 12 open rims — so it is thickened into a solid: a second skin 0.25 in to both sides, and a wall round every rim.', /Граничных контуров: 12.*0.25.*поровну в обе стороны/],
+    ['The scan is open across the plane, so 2 stretches of the cut will stay open — drawn grey on the part.', /незамкнутых участков сечения: 2/],
+    ['The mesh has 3 open edges. Where it is a sheet rather than the skin of a solid it has no inside, and wraps to nothing unless grown.', /Граничных рёбер сетки: 3/],
+    ['picked spread 0.24 mm', /Среднеквадратичное расстояние.*0.24 мм/],
+  ]) assert.match(tr(source), expected)
+})
+
+test('connector status keeps the version and CAD terminology distinguishes thread types', () => {
+  const { tr } = load().window.scanrulerRu
+  assert.equal(tr('Connected to the agent (scanruler-mcp 0.3.8).'), 'Агент подключён (scanruler-mcp 0.3.8).')
+  assert.equal(tr('· a bore: a nut’s thread'), '· отверстие: внутренняя резьба')
+  assert.equal(tr('· a boss: a bolt’s thread'), '· бобышка: наружная резьба')
+  assert.equal(tr('12 fit points'), 'Точек интерполяции: 12')
+})
