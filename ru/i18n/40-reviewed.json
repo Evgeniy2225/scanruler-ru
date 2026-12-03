@@ -42,7 +42,7 @@
   "{0} off square": "отклонение от перпендикулярности: {0}",
   "{0} off the basic {1}°": "отклонение от теоретически точного угла {1}°: {0}",
   "The feature reaches beyond the measured section of the datum axis.": "Элемент выходит за пределы измеренного участка базовой оси.",
-  "Centre {0} off the datum axis": "Удаление центра от базовой оси: {0}",
+  "Centre {0} off the datum axis": "Расстояние от центра до базовой оси: {0}",
   "Axis ends {0} and {1} off the datum axis": "Удаление концов оси от базовой оси: {0} и {1}",
   "Unknown tolerance type \"{0}\".": "Неизвестный тип допуска «{0}».",
   "The two points coincide — pick the two ends of the reference.": "Точки совпадают — выберите оба конца эталонного отрезка.",

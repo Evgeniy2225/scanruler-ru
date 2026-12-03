@@ -9,3 +9,7 @@
 /* Русские подписи длиннее английских: разрешаем перенос на кнопках операций. */
 html[lang=ru] .kindrow button{white-space:normal}
 html[lang=ru] .kindrow.featurekeys button span{white-space:normal;text-overflow:clip;-webkit-hyphens:auto;hyphens:auto;overflow-wrap:break-word;text-align:center;font-size:10.5px;line-height:1.05;letter-spacing:-.1px}
+
+html[lang=ru] [data-test="pending-edit"] .name,
+html[lang=ru] [data-test="reduce-result"] .kv .name {white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+html[lang=ru] .ctx-head[data-ru-element-name] {text-transform:none}

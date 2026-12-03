@@ -124,14 +124,89 @@
     if (!raw || !/[A-Za-z]{2}/.test(raw)) return null
     var m = /^(\s*)([\s\S]*?)(\s*)$/.exec(raw)
     var core = norm(m[2])
-    var r = trCore(core, false)
+    var r = structuredText(m[2]) || trCore(core, false)
+    if (r && /^(Centre [−+\d.-]+ (?:mm|in) off the datum axis$|Scaled ×|Put [−+\d.-]+ (?:mm|in) in at [XYZ] )/.test(core)) r = displayLength(r)
+    if (r && core.includes('saved fit') && core.includes('could not be found again')) r = r.replace(/\.\)\./g, ').')
     return r == null ? null : m[1] + r + m[3]
   }
   api.tr = tr
 
+  // ScanRuler builds these messages outside the DOM. File names are opaque.
+  function confirmation(s) {
+    if (typeof s !== 'string') return s
+    if (s === 'Start a new project? The changes in this one that are not saved are lost.' ||
+        s === 'Opening a project replaces the measurements in this session. Continue?') return exact.get(s) || s
+    var m = /^Opening ([\s\S]+) replaces the scan, and the (?:measurement|(\d+) measurements) on it — elements, dimensions and sections — go with it\. Continue\?$/.exec(s)
+    if (m) return 'Заменить текущий скан файлом «' + m[1] + '»? Будут удалены связанные элементы, размеры и сечения. Измерений: ' + (m[2] || '1') + '.'
+    m = /^Opening ([\s\S]+) replaces the image, and the (?:item|(\d+) items) measured on it — elements, dimensions, counts and notes — go with it\. Continue\?$/.exec(s)
+    if (m) return 'Заменить изображение файлом «' + m[1] + '»? Будут удалены связанные элементы, размеры, результаты подсчёта и заметки. Измерений: ' + (m[2] || '1') + '.'
+    m = /^Opening ([\s\S]+) replaces the reference part\. Lost with it: (the best-fit alignment to it)?(?: and )?(?:(the pin|(\d+) pins) on its map)?\. Continue\?$/.exec(s)
+    if (m && (m[2] || m[3])) {
+      var lost = []
+      if (m[2]) lost.push('выравнивание методом наилучшего совмещения')
+      if (m[3]) lost.push('метки на карте отклонений (' + (m[4] || '1') + ')')
+      return 'Заменить эталон файлом «' + m[1] + '»? Будут потеряны следующие результаты: ' + lost.join(' и ') + '.'
+    }
+    m = /^Delete all (\d+) notes? for the agent\? This cannot be undone\.$/.exec(s)
+    return m ? 'Удалить все заметки для агента (' + m[1] + ')? Это действие нельзя отменить.' : s
+  }
+  if (typeof window.confirm === 'function') {
+    var nativeConfirm = window.confirm
+    window.confirm = function (message) { return nativeConfirm.call(window, confirmation(message)) }
+  }
+
+  // The expression grammar has its own vocabulary. A parameter or function
+  // name may coincide with a UI label, such as Shell, and must stay literal.
+  var expressionDict = window.__SCANRULER_RU_EXPRESSIONS || {}
+  var expressionRules = Object.keys(expressionDict).filter(function (key) { return key.includes('{') }).map(function (key) {
+    var parts = key.split(/\{\d+\}/g)
+    return { key: key, re: new RegExp('^' + parts.map(esc).join('(.*?)') + '$'),
+      length: parts.join('').length }
+  }).sort(function (a, b) { return b.length - a.length })
+  function expressionText(s) {
+    if (Object.hasOwn(expressionDict, s)) return expressionDict[s]
+    for (var rule of expressionRules) {
+      var m = rule.re.exec(s)
+      if (!m) continue
+      return expressionDict[rule.key].replace(/\{(\d+)\}/g, function (_, index) {
+        var value = m[Number(index) + 1]
+        if (rule.key.includes('“') || (index === '0' && rule.key.startsWith('{0}()'))) return value
+        return expressionText(value.trim()) || value
+      }).trimEnd()
+    }
+    return null
+  }
+
+  function displayName(s) {
+    return /^(Plane|Sphere|Circle|Point|Line|Cylinder|Cone|Slot|Section|Axis|Ellipse|Arc|Distance|Angle) \d+$/.test(s) ? (trCore(s, true) || s) : s
+  }
+  function displayLength(s) {
+    return s.replace(/(\d)\.(\d)/g, '$1,$2').replace(/ mm$/, ' мм').replace(/ in$/, ' дюйм.')
+  }
+  function locationName(s) {
+    var axis = /^(XY|XZ|YZ) plane$/.exec(s)
+    return axis ? 'плоскости ' + axis[1] : 'элемента «' + displayName(s) + '»'
+  }
+  function structuredText(s) {
+    var m = /^(.+): ([+−-]?\d+(?:\.\d+)? (?:mm|in)) offset from (.+) — linked, it follows its sources\. Open it to unlink\.$/.exec(s)
+    if (m) return displayName(m[1]) + ': смещение от ' + locationName(m[3]) + ' на ' + displayLength(m[2]) + '. Элемент связан с исходной геометрией. Связь можно разорвать в редакторе.'
+    m = /^along (.+), ([+−-]?\d+(?:\.\d+)? (?:mm|in))(?:, tilted ([+−-]?\d+(?:\.\d+)?)°)?$/.exec(s)
+    if (m) return (/^(XY|XZ|YZ) plane$/.test(m[1]) ? 'По ' + locationName(m[1]) : 'По элементу «' + displayName(m[1]) + '»') + ', смещение ' + displayLength(m[2]) + (m[3] ? ', наклон ' + displayLength(m[3]) + '°' : '')
+    m = /^⚠ The mesh is not closed — (?:(\d+) open edges?)?(?: and )?(?:(\d+) edges? shared by more than two triangles)?\. A boolean needs a closed mesh: close it with Fill holes first\.$/.exec(s)
+    if (m && (m[1] || m[2])) return '⚠ Сетка не замкнута.' + (m[1] ? ' Граничных рёбер: ' + m[1] + '.' : '') + (m[2] ? ' Рёбер, общих более чем для двух треугольников: ' + m[2] + '.' : '') + ' Для булевой операции нужна замкнутая сетка. Сначала примените «Заполнить отверстия».'
+    m = /^(Undo|Redo|Undone|Redone): (.+?): (.+?)( — Ctrl[^—]+|\.)?$/.exec(s)
+    if (m) {
+      var operation = trCore(m[2] + ': ' + m[3], true) || m[3]
+      return ({Undo: 'Отменить', Redo: 'Повторить', Undone: 'Отменено', Redone: 'Повторено'})[m[1]] + ': ' + operation + (m[4] || '')
+    }
+    return null
+  }
+
+
   var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, NOSCRIPT: 1, CODE: 1, PRE: 1, KBD: 1 }
   function skipEl(el) {
     for (var e = el; e && e.nodeType === 1; e = e.parentNode) {
+      if (e.nodeName === 'CODE' && e.matches('[data-test="connector-bar-ask"] > code')) continue
       if (SKIP[e.nodeName] || e.isContentEditable || (e.hasAttribute && e.hasAttribute('data-ru-skip'))) return true
     }
     return false
@@ -151,10 +226,72 @@
     textState.set(n, { src: src, out: out })
     if (n.nodeValue !== out) n.nodeValue = out
   }
+  var copyTimeout = new WeakMap()
+  document.addEventListener('click', function (event) {
+    var button = event.target.closest && event.target.closest('[data-test="connector-bar-ask"] button')
+    if (!button) return
+    var code = button.parentNode.querySelector('code')
+    if (!code || !code.firstChild) return
+    var prompt = exact.get(srcOf(code.firstChild))
+    if (!prompt) return
+    event.stopPropagation()
+    function feedback(label) {
+      clearTimeout(copyTimeout.get(button))
+      button.textContent = label
+      copyTimeout.set(button, setTimeout(function () { button.textContent = exact.get('Copy') || 'Копировать' }, 2000))
+    }
+    if (navigator.clipboard) navigator.clipboard.writeText(prompt).then(function () { feedback('Скопировано ✓') }, function () { feedback('Выделите и скопируйте текст') })
+    else feedback('Выделите и скопируйте текст')
+  }, true)
+
+  function rowName(row) {
+    var label = row && row.querySelector('.name')
+    return label && label.firstChild && srcOf(label.firstChild)
+  }
+  var menuName = null
+  document.addEventListener('contextmenu', function (event) {
+    menuName = rowName(event.target.closest && event.target.closest('[data-test="element-row"]'))
+  }, true)
+
   function trText(el, s) {
+    if (el.matches) {
+      if (el.matches('[data-test="parameter-error"]')) return expressionText(s.trim()) || tr(s)
+      if (el.matches('[data-test="element-row"] > .name, .element-label:not(.comb-label) > .label-title')) return displayName(s)
+      if (el.matches('.ctx-head')) {
+        el.toggleAttribute('data-ru-element-name', menuName === s)
+        if (menuName === s) return displayName(s)
+      }
+      if (el.matches('footer .msg')) {
+        var editing = /^Editing (.+?) — (.+)$/.exec(s)
+        if (editing) {
+          var instruction = tr('Editing \uE000 — ' + editing[2])
+          if (instruction) return instruction.replace('\uE000', function () { return '«' + displayName(editing[1]) + '»' })
+        }
+        var status = /^(.+) (updated|created)\.$/.exec(s)
+        if (status) return displayName(status[1]) + (status[2] === 'updated' ? ' — изменения сохранены.' : ' — построение завершено.')
+        var created = /^(.+) created — the (.+) stays in hand for the next one; Esc or Cancel puts it down\.$/.exec(s)
+        if (created) return displayName(created[1]) + ' — построение завершено. Инструмент «' + (tr(created[2]) || created[2]) + '» остаётся активным. Для выхода нажмите Esc или «Отмена».'
+      }
+      if (el.matches('.draftbox .sec-head') && s.startsWith('Edit ')) return 'Изменить: ' + displayName(s.slice(5))
+      if (el.matches('select[data-test^="draft-ref-"] option') && Number(el.value) > 0) return displayName(s)
+      if (s === 'RMS' && el.closest('[data-test="reduce-result"]')) return 'Среднеквадратичное расстояние до упрощённой сетки (RMS)'
+    }
+
     // A help paragraph may start with an article outside its bold opening term.
     // Translate the pair together, keeping the original nodes for React.
     var block = el.nodeName === 'B' ? el.parentNode : el
+    if (block && block.firstChild && block.firstChild.nodeType === 3) {
+      var first = norm(srcOf(block.firstChild))
+      if (first === 'An element is either' && el.nodeName === 'B') {
+        var verb = {fitted: 'построить', picked: 'выбрать точку', constructed: 'построить'}[s.trim()]
+        if (verb) return verb
+      }
+      if (first.startsWith('What the CAD system on the other end takes.')) {
+        if (el.nodeName === 'B') return s.replace(/^(10|500),000$/, '$1\u202f000')
+        if (s.trim().startsWith('facets when')) return tr(s).trimStart()
+      }
+      if (first === 'The kind stays in hand after' && s.trim().startsWith('puts it down')) return tr(s).trimStart()
+    }
     if (block && (block.nodeName === 'P' || block.nodeName === 'SMALL')) {
       var article = block.firstChild
       var term = article && article.nextSibling
@@ -246,7 +383,16 @@
       if (cur == null) continue
       var rec = st && st[a]
       var src = rec && cur === rec.out ? rec.src : cur
-      var out = tr(src)
+      var row = a === 'title' && el.closest && el.closest('[data-test="element-row"]')
+      var name = row && rowName(row)
+      var out
+      // Only replace the name slot of the button, even for names such as "Edit".
+      if (name && el !== row && el.matches('button') && ['Edit ', 'Delete ', 'Hide ', 'Show '].some(function (prefix) { return src.startsWith(prefix + name) })) {
+        var split = src.indexOf(' ') + 1
+        var masked = src.slice(0, split) + '\uE000' + src.slice(split + name.length)
+        var translated = tr(masked)
+        out = translated && translated.replace('\uE000', function () { return displayName(name) })
+      } else out = tr(src)
       if (out == null || out === cur) continue
       if (!st) { st = {}; attrState.set(el, st) }
       st[a] = { src: src, out: out }

@@ -8,9 +8,9 @@ for (const f of readdirSync(new URL('i18n/', root)).sort()) {
   if (f.endsWith('.json')) Object.assign(dict, JSON.parse(readFileSync(new URL('i18n/' + f, root), 'utf8')))
 }
 const runtime = readFileSync(new URL('src/runtime.js', root), 'utf8')
-function load(lang = 'ru', extra = {}) {
+function load(lang = 'ru', extra = {}, confirm) {
   const context = {
-    window: { __SCANRULER_RU_DICT: { ...dict, ...extra } },
+    window: { confirm, __SCANRULER_RU_DICT: { ...dict, ...extra } },
     document: { documentElement: { lang: 'ru' }, addEventListener() {}, querySelector() {} },
     localStorage: { getItem: () => lang }, MutationObserver: class {},
   }
@@ -173,7 +173,7 @@ test('ScanRuler 0.12.1 keeps PDF names, page counts and wall limits', () => {
   const { tr } = load().window.scanrulerRu
   assert.equal(tr('Image loaded — page 1 of 3 of sketch.v2.pdf.'), 'Загружено изображение с первой страницы файла «sketch.v2.pdf». Всего страниц: 3.')
   assert.match(tr('⚠ panel.pdf has no scanned image on its first page — this reads scans saved as PDF, not drawings made of lines and text.'), /^⚠ На первой странице файла «panel.pdf»/)
-  assert.equal(tr('Scaled ×0.25, walls kept to 0.8 mm, tops and bottoms to 0.6 mm'), 'Масштаб ×0.25. Мин. толщина стенок: 0.8 мм, верха и дна: 0.6 мм')
+  assert.equal(tr('Scaled ×0.25, walls kept to 0.8 mm, tops and bottoms to 0.6 mm'), 'Масштаб ×0,25. Мин. толщина стенок — 0,8 мм, верха и дна — 0,6 мм.')
   assert.equal(tr('From a body'), 'От тела')
 })
 
@@ -204,4 +204,32 @@ test('connector status keeps the version and CAD terminology distinguishes threa
   assert.equal(tr('· a bore: a nut’s thread'), '· отверстие: внутренняя резьба')
   assert.equal(tr('· a boss: a bolt’s thread'), '· бобышка: наружная резьба')
   assert.equal(tr('12 fit points'), 'Точек интерполяции: 12')
+})
+
+test('native confirmations preserve names and the answer selected in the browser', () => {
+  const calls = []
+  const confirm = message => { calls.push(message); return false }
+  const { window } = load('ru', {}, confirm)
+  for (const [source, expected] of [
+    ['Opening Shell  0.1.png replaces the image, and the 3 items measured on it — elements, dimensions, counts and notes — go with it. Continue?', /«Shell  0\.1\.png».*Измерений: 3/],
+    ['Opening Body.step replaces the reference part. Lost with it: the best-fit alignment to it and 2 pins on its map. Continue?', /«Body\.step».*совмещения.*метки.*\(2\)/],
+    ['Delete all 1 note for the agent? This cannot be undone.', /заметки для агента \(1\)/],
+    ['Shell', /^Shell$/],
+  ]) {
+    assert.equal(window.confirm(source), false)
+    assert.match(calls.at(-1), expected)
+  }
+  assert.equal(load('en', {}, confirm).window.confirm, confirm)
+})
+
+test('construction details and history preserve precision, axes, names and shortcuts', () => {
+  const { tr } = load().window.scanrulerRu
+  assert.match(tr('Shell: 20.000 mm offset from XY plane — linked, it follows its sources. Open it to unlink.'), /^Shell: смещение от плоскости XY на 20,000 мм\./)
+  assert.equal(tr('along YZ plane, -0.125 in, tilted 15.0°'), 'По плоскости YZ, смещение -0,125 дюйм., наклон 15,0°')
+  assert.equal(tr('Undone: 3D Measure: save element.'), 'Отменено: сохранение элемента в 3D-измерениях.')
+  assert.equal(tr('Undo: Mesh Tools: stretch — Ctrl+Z'), 'Отменить: изменение длины сетки — Ctrl+Z')
+  assert.equal(tr('Redo: 3D Measure: save element — Ctrl+Y / Ctrl+Shift+Z'), 'Повторить: сохранение элемента в 3D-измерениях — Ctrl+Y / Ctrl+Shift+Z')
+  assert.match(tr('⚠ The mesh is not closed — 1 open edge and 2 edges shared by more than two triangles. A boolean needs a closed mesh: close it with Fill holes first.'), /Граничных рёбер: 1.*треугольников: 2.*«Заполнить отверстия»/)
+  assert.equal(tr('Cut at Z'), 'Координата разреза по Z')
+  assert.equal(tr('Open CASCADE Technology'), 'Open CASCADE Technology')
 })

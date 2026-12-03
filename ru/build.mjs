@@ -14,7 +14,9 @@ for (const f of readdirSync(join(here, 'i18n')).filter((f) => f.endsWith('.json'
 const pkg = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'))
 const runtime = readFileSync(join(here, 'src', 'runtime.js'), 'utf8')
 const fonts = readFileSync(join(here, 'src', 'fonts.css'), 'utf8')
+const expressions = JSON.parse(readFileSync(join(here, 'src', 'expressions.json'), 'utf8'))
 const body =
+  `window.__SCANRULER_RU_EXPRESSIONS=${JSON.stringify(expressions)};\n` +
   `window.__SCANRULER_RU_DICT=${JSON.stringify(dict)};\n` +
   `(function(){try{var s=document.createElement('style');s.textContent=${JSON.stringify(fonts)};(document.head||document.documentElement).appendChild(s)}catch(e){}})();\n` +
   runtime
