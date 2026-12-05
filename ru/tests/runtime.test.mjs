@@ -233,3 +233,19 @@ test('construction details and history preserve precision, axes, names and short
   assert.equal(tr('Cut at Z'), 'Координата разреза по Z')
   assert.equal(tr('Open CASCADE Technology'), 'Open CASCADE Technology')
 })
+
+test('ScanRuler 0.12.3 preserves scale limits, fit precision and selection shortcuts', () => {
+  const { tr } = load().window.scanrulerRu
+  assert.match(tr('Click to set the bottom of the scale'), /нижнюю границу/)
+  assert.equal(tr('⚠ open'), '⚠ Не замкнуто')
+  assert.equal(tr('Islands, under 12.5 mm'), 'Фрагменты размером менее 12,5 мм')
+  assert.equal(tr('⚠ Every piece of the scan is smaller than that — nothing would be left.'), '⚠ Все фрагменты сетки меньше заданного размера. После удаления сетка станет пустой.')
+  assert.match(tr('Max and Min are set apart. Click to link them again, evenly either side of zero, as wide as the wider end'), /симметричной по большей/)
+  for (const [middle, word] of [['centre', 'центра'], ['axis', 'оси']]) {
+    const source = 'Free fit Ø 15.9997 mm (−0.3 µm) · ' + middle + ' moved 0.0 µm by holding it'
+    assert.equal(tr(source), 'Диаметр без фиксации: 15,9997 мм (разница −0,3 мкм). При фиксации диаметра смещение ' + word + ': 0,0 мкм.')
+  }
+  assert.match(tr('The surface here fits a cylinder of Ø 16.000 mm, too far from the known Ø 40.000 mm to hold it — check the diameter, or that this is the cylinder meant.'), /16,000 мм.*40,000 мм/)
+  assert.match(tr('Hover the part for a live reading; click to pin one where you need a number. Shift-drag a box to pin the highest reading in it, Ctrl-drag the lowest.'), /Shift.*максимум.*Ctrl.*минимум/)
+  assert.match(tr('Cut from STEP to 0.002 mm. Pick an element type in the panel to start measuring.'), /STEP.*0,002 мм.*выберите/)
+})

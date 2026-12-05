@@ -126,6 +126,10 @@
     var core = norm(m[2])
     var r = structuredText(m[2]) || trCore(core, false)
     if (r && /^(Centre [−+\d.-]+ (?:mm|in) off the datum axis$|Scaled ×|Put [−+\d.-]+ (?:mm|in) in at [XYZ] )/.test(core)) r = displayLength(r)
+    if (r && /^(Free fit Ø |The surface here fits a (?:cylinder|sphere) of Ø |Cut from STEP to |Islands, under )/.test(core)) {
+      r = displayLength(r).replace(/ µm/g, ' мкм')
+    }
+    if (r && core.endsWith('. Settings → Agents.')) r = r.replace('.. Настройки', '. Настройки')
     if (r && core.includes('saved fit') && core.includes('could not be found again')) r = r.replace(/\.\)\./g, ').')
     return r == null ? null : m[1] + r + m[3]
   }
@@ -188,7 +192,18 @@
     return axis ? 'плоскости ' + axis[1] : 'элемента «' + displayName(s) + '»'
   }
   function structuredText(s) {
-    var m = /^(.+): ([+−-]?\d+(?:\.\d+)? (?:mm|in)) offset from (.+) — linked, it follows its sources\. Open it to unlink\.$/.exec(s)
+    // A warning may be one JSX node with its icon attached.
+    if (s.startsWith('⚠ ') && !exact.has(s) && exact.has(s.slice(2))) return '⚠ ' + exact.get(s.slice(2))
+    var marking = /^(Marking off — .+) · Enter or middle-click (saves|creates) it$/.exec(s)
+    if (marking) {
+      var hint = trCore(marking[1], true)
+      if (hint) return hint + (marking[2] === 'saves' ? ' Enter или средняя кнопка мыши сохраняет изменения.' : ' Enter или средняя кнопка мыши создаёт элемент.')
+    }
+    var m = /^(\d+) pieces?(?: · (\d+) relations?)? on (XY|XZ|YZ) plane at ([XYZ]) = ([+−\d.-]+)$/.exec(s)
+    if (m) return 'Элементов эскиза: ' + m[1] + (m[2] ? ', связей: ' + m[2] : '') + '. Плоскость ' + m[3] + ', ' + m[4] + ' = ' + displayLength(m[5])
+    m = /^(New body|Join|Cut) · (to a plane|[+−\d.-]+ (?:mm|in)) · (\d+) profiles? of (.+)$/.exec(s)
+    if (m) return (trCore(m[1], true) || m[1]) + ' · ' + (m[2] === 'to a plane' ? 'до плоскости' : displayLength(m[2])) + ' · профилей: ' + m[3] + ' из эскиза «' + (/^Sketch \d+$/.test(m[4]) ? trCore(m[4], true) : m[4]) + '»'
+    m = /^(.+): ([+−-]?\d+(?:\.\d+)? (?:mm|in)) offset from (.+) — linked, it follows its sources\. Open it to unlink\.$/.exec(s)
     if (m) return displayName(m[1]) + ': смещение от ' + locationName(m[3]) + ' на ' + displayLength(m[2]) + '. Элемент связан с исходной геометрией. Связь можно разорвать в редакторе.'
     m = /^along (.+), ([+−-]?\d+(?:\.\d+)? (?:mm|in))(?:, tilted ([+−-]?\d+(?:\.\d+)?)°)?$/.exec(s)
     if (m) return (/^(XY|XZ|YZ) plane$/.test(m[1]) ? 'По ' + locationName(m[1]) : 'По элементу «' + displayName(m[1]) + '»') + ', смещение ' + displayLength(m[2]) + (m[3] ? ', наклон ' + displayLength(m[3]) + '°' : '')
@@ -282,6 +297,16 @@
     var block = el.nodeName === 'B' ? el.parentNode : el
     if (block && block.firstChild && block.firstChild.nodeType === 3) {
       var first = norm(srcOf(block.firstChild))
+      if (el.nodeName === 'B' && first === 'The two are' && s.trim() === 'linked') return 'связаны'
+      if (el.nodeName === 'B' && /^The (ball|cylinder)'s diameter as it is$/.test(first) && s.trim() === 'known') return 'известен'
+      if (first.startsWith('The slider, there while the ends are linked')) {
+        var piece = norm(s)
+        if (piece === first) return 'При связанных границах доступен логарифмический ползунок. С ним удобно оценивать'
+        if (piece === 'a 0.02 mm print and a 5 mm') return 'и погрешность печати 0,02 мм, и коробление 5 мм.'
+        if (piece === 'a 0.001 in print and a 0.2 in') return 'и погрешность печати 0,001 дюйма, и коробление 0,2 дюйма.'
+        if (piece === 'warp.') return ''
+        if (piece === 'Bands') return 'Режим «Полосы»'
+      }
       if (first === 'An element is either' && el.nodeName === 'B') {
         var verb = {fitted: 'построить', picked: 'выбрать точку', constructed: 'построить'}[s.trim()]
         if (verb) return verb
@@ -392,7 +417,9 @@
         var masked = src.slice(0, split) + '\uE000' + src.slice(split + name.length)
         var translated = tr(masked)
         out = translated && translated.replace('\uE000', function () { return displayName(name) })
-      } else out = tr(src)
+      } else if (a === 'title' && el.matches && el.matches('[data-test="parameter-value"]')) out = expressionText(src) || tr(src)
+      else if (a === 'placeholder' && el.matches && el.matches('[data-test="known-diameter"]') && src === 'free') out = 'По скану'
+      else out = tr(src)
       if (out == null || out === cur) continue
       if (!st) { st = {}; attrState.set(el, st) }
       st[a] = { src: src, out: out }
