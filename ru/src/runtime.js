@@ -209,12 +209,22 @@
     if (m) return (/^(XY|XZ|YZ) plane$/.test(m[1]) ? 'По ' + locationName(m[1]) : 'По элементу «' + displayName(m[1]) + '»') + ', смещение ' + displayLength(m[2]) + (m[3] ? ', наклон ' + displayLength(m[3]) + '°' : '')
     m = /^⚠ The mesh is not closed — (?:(\d+) open edges?)?(?: and )?(?:(\d+) edges? shared by more than two triangles)?\. A boolean needs a closed mesh: close it with Fill holes first\.$/.exec(s)
     if (m && (m[1] || m[2])) return '⚠ Сетка не замкнута.' + (m[1] ? ' Граничных рёбер: ' + m[1] + '.' : '') + (m[2] ? ' Рёбер, общих более чем для двух треугольников: ' + m[2] + '.' : '') + ' Для булевой операции нужна замкнутая сетка. Сначала примените «Заполнить отверстия».'
-    m = /^(Undo|Redo|Undone|Redone): (.+?): (.+?)( — Ctrl[^—]+|\.)?$/.exec(s)
+    m = /^(Undo|Redo) (sketch edit|network edit)( — (?:Ctrl|⌘)\+.+)$/.exec(s)
+    if (m) return exact.get(m[1]) + ': ' + exact.get(m[2]) + m[3]
+    m = /^(Undo|Redo|Undone|Redone): Mesh Tools: (add|subtract|intersect) (.+?)( — (?:Ctrl|⌘)\+.+|\.)?$/.exec(s)
+    if (m) {
+      var booleanEdit = {add: 'объединение сетки с телами', subtract: 'вычитание тел из сетки', intersect: 'пересечение сетки с телами'}
+      return historyVerb(m[1]) + ': ' + booleanEdit[m[2]] + ' (' + m[3] + ')' + (m[4] || '')
+    }
+    m = /^(Undo|Redo|Undone|Redone): (.+?): (.+?)( — (?:Ctrl|⌘)[^—]+|\.)?$/.exec(s)
     if (m) {
       var operation = trCore(m[2] + ': ' + m[3], true) || m[3]
-      return ({Undo: 'Отменить', Redo: 'Повторить', Undone: 'Отменено', Redone: 'Повторено'})[m[1]] + ': ' + operation + (m[4] || '')
+      return historyVerb(m[1]) + ': ' + operation + (m[4] || '')
     }
     return null
+  }
+  function historyVerb(verb) {
+    return {Undo: 'Отменить', Redo: 'Повторить', Undone: 'Отменено', Redone: 'Повторено'}[verb]
   }
 
 
@@ -270,7 +280,24 @@
 
   function trText(el, s) {
     if (el.matches) {
+      if (el.matches('[data-test="sketch-plane"]')) {
+        var plane = /^On (XY|XZ|YZ) plane at ([XYZ]) = (.+?)(?: · (\d+) slice chains?)?$/.exec(s)
+        if (plane) return 'Плоскость ' + plane[1] + ' при ' + plane[2] + ' = ' + displayLength(plane[3]) +
+          (plane[4] ? ' · Цепочек сечения: ' + plane[4] : '')
+      }
+      if (el.matches('[data-test="sketch-counts"]')) {
+        var counts = /^(\d+) pieces? · (\d+) regions?$/.exec(s)
+        if (counts) return 'Элементов: ' + counts[1] + ' · Областей: ' + counts[2]
+      }
+      if (el.matches('[data-test="sketch-status"] b')) {
+        var solved = /^Solved · (?:(\d+) closed regions?|no closed region yet)$/.exec(s)
+        if (solved) return 'Решено · Замкнутых областей: ' + (solved[1] || '0')
+      }
       if (el.matches('[data-test="parameter-error"]')) return expressionText(s.trim()) || tr(s)
+      if (el.matches('[data-test="sketch-constraints"] .name, [data-test="sketch-inferred-chip"]')) return sketchConstraint(s)
+      if (el.matches('.viewport-label .label-title') && /^(XY|XZ|YZ) plane through the centre$/.test(s)) return tr(s)
+      if (el.matches('[data-test="sketch-viewport"] .label-title') && /^(XY|XZ|YZ) plane$/.test(s)) return tr(s)
+      if (el.matches('.label-title.tinted') && /^Sketch \d+$/.test(s)) return tr(s)
       if (el.matches('[data-test="element-row"] > .name, .element-label:not(.comb-label) > .label-title')) return displayName(s)
       if (el.matches('.ctx-head')) {
         el.toggleAttribute('data-ru-element-name', menuName === s)
@@ -382,7 +409,7 @@
     if (!texts.length) return
     writing = true
     try {
-      if (onlyText && texts.length > 1) {
+      if ((onlyText || el.matches('[data-test="sketch-counts"]')) && texts.length > 1) {
         var srcs = texts.map(srcOf), joined = srcs.join('')
         var whole = trText(el, joined)
         if (whole != null) {
@@ -399,6 +426,30 @@
         else if (textState.has(t) && t.nodeValue !== s) setText(t, s, s)
       })
     } finally { writing = false }
+  }
+  function sketchToolLabel(label) {
+    if (label === 'Project') return 'Проецировать'
+    if (label === 'Line (L)') return 'Отрезок (L)'
+    return exact.get(label) || label
+  }
+  function sketchToolTitle(source) {
+    // The description itself may contain more dashes.
+    var split = source.indexOf(' — ')
+    if (split < 0) return tr(source)
+    var label = source.slice(0, split)
+    var hint = source.slice(split + 3)
+    return sketchToolLabel(label) + ' — ' + (exact.get(norm(hint)) || tr(hint) || hint)
+  }
+  function sketchConstraint(label) {
+    var kinds = {line: 'отрезок', circle: 'окружность', arc: 'дуга', spline: 'сплайн', point: 'точка', On: 'На', about: 'относительно'}
+    return label.replace(/\b[A-Za-z]+\b/g, function (word) {
+      return kinds[word] || exact.get(word) || word
+    })
+  }
+  function sketchStatusLine(line) {
+    var residual = /^(.+) — off by ([−+\d.-]+)$/.exec(line)
+    if (residual) return sketchConstraint(residual[1]) + ' — отклонение ' + displayLength(residual[2])
+    return displayLength(tr(line) || line)
   }
   function doAttrs(el) {
     if (!el.getAttribute || skipEl(el)) return
@@ -417,6 +468,10 @@
         var masked = src.slice(0, split) + '\uE000' + src.slice(split + name.length)
         var translated = tr(masked)
         out = translated && translated.replace('\uE000', function () { return displayName(name) })
+      } else if ((a === 'title' || a === 'aria-label') && el.matches('[data-test^="sketch-tool-"], [data-test^="sketch-mode-"]')) {
+        out = a === 'title' ? sketchToolTitle(src) : sketchToolLabel(src)
+      } else if (a === 'title' && el.matches('[data-test="sketch-status"]')) {
+        out = src.split('\n').map(sketchStatusLine).join('\n')
       } else if (a === 'title' && el.matches && el.matches('[data-test="parameter-value"]')) out = expressionText(src) || tr(src)
       else if (a === 'placeholder' && el.matches && el.matches('[data-test="known-diameter"]') && src === 'free') out = 'По скану'
       else out = tr(src)

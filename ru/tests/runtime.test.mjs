@@ -249,3 +249,13 @@ test('ScanRuler 0.12.3 preserves scale limits, fit precision and selection short
   assert.match(tr('Hover the part for a live reading; click to pin one where you need a number. Shift-drag a box to pin the highest reading in it, Ctrl-drag the lowest.'), /Shift.*максимум.*Ctrl.*минимум/)
   assert.match(tr('Cut from STEP to 0.002 mm. Pick an element type in the panel to start measuring.'), /STEP.*0,002 мм.*выберите/)
 })
+
+test('history tooltips preserve shortcuts, operation context and user-defined body names', () => {
+  const { tr } = load().window.scanrulerRu
+  assert.equal(tr('Undo sketch edit — Ctrl+Z'), 'Отменить: правка эскиза — Ctrl+Z')
+  assert.equal(tr('Redo network edit — Ctrl+Y / Ctrl+Shift+Z'), 'Повторить: правка сети поверхностей — Ctrl+Y / Ctrl+Shift+Z')
+  assert.equal(tr('Undo: Deviation: set range linked — Ctrl+Z'), 'Отменить: изменение связи границ шкалы отклонений — Ctrl+Z')
+  assert.equal(tr('Undone: Mesh Tools: set piece size.'), 'Отменено: изменение порога размера фрагментов.')
+  assert.equal(tr('Redo: Thickness: add probe — ⌘+Y / ⌘+Shift+Z'), 'Повторить: закрепление значения толщины — ⌘+Y / ⌘+Shift+Z')
+  assert.equal(tr('Undo: Mesh Tools: subtract Shell — Ctrl+Z'), 'Отменить: вычитание тел из сетки (Shell) — Ctrl+Z')
+})
