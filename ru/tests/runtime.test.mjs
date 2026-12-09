@@ -259,3 +259,35 @@ test('history tooltips preserve shortcuts, operation context and user-defined bo
   assert.equal(tr('Redo: Thickness: add probe — ⌘+Y / ⌘+Shift+Z'), 'Повторить: закрепление значения толщины — ⌘+Y / ⌘+Shift+Z')
   assert.equal(tr('Undo: Mesh Tools: subtract Shell — Ctrl+Z'), 'Отменить: вычитание тел из сетки (Shell) — Ctrl+Z')
 })
+
+test('ScanRuler 0.13.0 reports chain order, empty cuts and zero-length extrusions', () => {
+  const { tr } = load().window.scanrulerRu
+  for (const order of ['', ' (the pieces 9, 8, 2 in that order)']) {
+    const result = tr('⚠ Extruding: Building the sketch face: 1 of the 3 pieces of a chain' + order +
+      ' do not meet the pieces before them end to end — the chain has a gap or is out of order.')
+    assert.match(result, /^⚠ Элементов.*1 из 3.*разрыв/)
+    assert.equal(result.includes('9, 8, 2'), Boolean(order))
+  }
+  assert.equal(tr('⚠ The extrusion has no length.'), '⚠ Длина выдавливания равна нулю.')
+  assert.match(tr('Making the sheet: the sheet has no pieces.'), /нет элементов/)
+  assert.match(tr('The cut takes the whole of Shell 1.2: nothing of it is left, and a feature after this one that works on it fails.'), /удаляет тело «Shell 1\.2»/)
+})
+
+test('shell diagnosis keeps body names, face IDs and coordinate precision', () => {
+  const { tr } = load().window.scanrulerRu
+  const message = '⚠ Read off the body before any shell was tried — outlined red on the part — where a wall of 1.5 mm is likeliest to fail: ' +
+    'an edge is under a tenth of the wall — 0.071 mm at (39.98, 0.03, -5) between face 1 (plane, made by Shell 2.0 (feature 2)) and face 6 (plane)' +
+    ": what a round leaves where it runs into a crease, or a sliver of a boolean — the wall's faces meet in a knot there."
+  const translated = tr(message)
+  assert.match(translated, /^⚠ .*1,5 мм.*0,071 мм.*\(39,98; 0,03; -5\).*гранями 1 .*«Shell 2\.0» № 2.* и 6 /)
+  assert.doesNotMatch(translated, /edge|face|plane|feature|wall/)
+  assert.match(tr('None of the faces this shell opens is found on Cover 3.1 now — every pick is optional and missed. Shelled so, it would be closed and hollow: pick the faces to open again, or give no faces for a closed hollow body.'), /«Cover 3\.1».*замкнутое полое тело/)
+})
+
+test('project names and reverse engineering feature titles', () => {
+  const { tr } = load().window.scanrulerRu
+  assert.equal(tr('Project opened — shell.scanruler.'), 'Проект открыт — shell.scanruler.')
+  assert.match(tr('New body · between planes · 1 profile of Sketch 1'), /между плоскостями.*Эскиз 1/)
+  assert.match(tr('Cuts Solid 1 · 12 mm · 1 profile of Shell QA'), /Вырез из «Тело 1».*12 мм.*Shell QA/)
+  assert.match(tr('1 mm wall — Solid 1 hollowed to a 1 mm wall, 0 faces opened: '), /Тело 1.*1 мм.*граней: 0/)
+})

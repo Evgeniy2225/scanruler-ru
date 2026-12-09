@@ -191,8 +191,106 @@
     var axis = /^(XY|XZ|YZ) plane$/.exec(s)
     return axis ? 'плоскости ' + axis[1] : 'элемента «' + displayName(s) + '»'
   }
+  // The kernel combines several findings, trial results and the original
+  // failure in one warning. Keep feature names opaque while formatting values.
+  function shellReport(s) {
+    var names = []
+    function keep(name) {
+      names.push(name)
+      return '\uE000' + (names.length - 1) + '\uE001'
+    }
+    var surfaces = {
+      plane: 'плоскость', cylinder: 'цилиндр', cone: 'конус', sphere: 'сфера', torus: 'тор',
+      'B-spline': 'B-сплайн', 'Bézier': 'поверхность Безье', 'offset surface': 'эквидистантная поверхность',
+      'surface of revolution': 'поверхность вращения', 'extruded surface': 'поверхность выдавливания'
+    }
+    return s
+      .replace(/None of the faces this shell opens is found on (.+?) now — every pick is optional and missed\. Shelled so, it would be closed and hollow: pick the faces to open again, or give no faces for a closed hollow body\./g,
+        function (_, name) { return 'На теле «' + keep(name) + '» не найдена ни одна из граней, выбранных для удаления. Все условия выбора были необязательными. Выберите грани заново или очистите выбор, чтобы получить замкнутое полое тело.' })
+      .replace(/made by (.+?) \(feature (\d+)\)/g, function (_, name, id) { return 'операция «' + keep(name) + '» № ' + id })
+      .replace(/made by feature (\d+)/g, 'операция № $1')
+      .replace(/face (\d+|\?)(?: \(([^,()]+))?/g, function (_, id, kind) {
+        return 'грань ' + id + (kind ? ' (' + (surfaces[kind] || kind) : '')
+      })
+      .replace(/Read off the body before any shell was tried — outlined red on the part — where a wall of ([\d.]+) mm is likeliest to fail: /,
+        'Участки, на которых возможны ошибки при построении оболочки толщиной $1 мм, выделены красным до начала расчёта. ')
+      .replace(/(?:two faces meet|(\d+) times two faces meet) at a few degrees where they would run on tangent — /g,
+        function (_, n) { return 'Стыков с небольшим отклонением от касательности: ' + (n || '1') + '. ' })
+      .replace(': pieces of a profile joined but not held tangent, as a refit leaves them. Hold them tangent in the sketch (its answer lists them under kinks), and the crease goes, and with it the short edge a round leaves there',
+        '. Элементы профиля соединены без касательности. Задайте касательность в эскизе в местах из списка kinks. Это устранит излом и короткое ребро, возникающее при скруглении')
+      .replace(/(?:an edge is|(\d+) edges are) under a tenth of the wall — /g,
+        function (_, n) { return 'Рёбер короче десятой доли толщины стенки: ' + (n || '1') + '. ' })
+      .replace(": what a round leaves where it runs into a crease, or a sliver of a boolean — the wall's faces meet in a knot there",
+        '. Короткие рёбра возникают при скруглении излома или после булевой операции. При смещении грани стенки здесь пересекаются')
+      .replace(/(?:a face is|(\d+) faces are) under a tenth of the wall wide — /g,
+        function (_, n) { return 'Граней шириной менее десятой доли толщины стенки: ' + (n || '1') + '. ' })
+      .replace(": a round's run-out or a boolean's sliver, which the wall's offset loses — take it out where it was made, or round less",
+        '. Узкая грань в конце скругления или после булевой операции исчезает при смещении. Устраните её в исходной операции или уменьшите радиус скругления')
+      .replace("What the shell's tries found: ", 'Результаты пробного построения оболочки. ')
+      .replace(/A wall of ([\d.]+) mm does not fit the body( even with no face opened)?: /g, function (_, size, closed) {
+        return 'Не удалось построить оболочку толщиной ' + size + ' мм' + (closed ? ' даже без удаления граней' : '') + '. '
+      })
+      .replace(/the kernel's offset failed(.*?), no thin spot found, and every face of it offsets inward by ([\d.]+) mm alone/g,
+        'Ядро не смогло сместить грани$1. Тонких участков не найдено. Каждая грань по отдельности смещается внутрь на $2 мм')
+      .replace(' — so it fails where faces meet: an edge or a corner the offset faces cannot be joined at, or a face narrower than the wall.',
+        '. Проверьте стыки граней. После смещения грани могут не соединяться на ребре или в вершине. Ширина грани также может оказаться меньше толщины стенки.')
+      .replace(/ \(the first (\d+) of its (\d+) curved faces tried\)/g, ' (проверено криволинейных граней: $1 из $2)')
+      .replace(/(?:a face of it offsets|(\d+) faces of it offset) inward by less than the wall alone/g,
+        function (_, n) { return 'Граней, которые нельзя сместить внутрь на толщину стенки: ' + (n || '1') })
+      .replace(/ by ([\d.]+) mm at most — /g, ' — предельное смещение $1 мм. ')
+      .replace(/it curves tighter than that at (.+?), where its offset folds over itself/g, 'В точке $1 радиус кривизны меньше смещения, поэтому поверхность пересекает сама себя')
+      .replace(/the kernel refuses its offset past that/g, 'При большем смещении ядро не может построить поверхность')
+      .replace(/ — outlined red on the part/g, ' — выделено красным на детали')
+      .replace(/the body is thinner than two walls \(([\d.]+) mm\) at /g, 'Толщина тела меньше удвоенной толщины стенки ($1 мм) в точке ')
+      .replace(/, and at /g, ', а также в точке ')
+      .replace(/, ([\d.]+) mm thick/g, ', толщина $1 мм')
+      .replace(/ — marked red on the part/g, ' — отмечено красным на детали')
+      .replace(/It hollows at a wall of up to ([\d.]+) mm\./g, 'Оболочку можно построить при толщине стенки до $1 мм.')
+      .replace('It does not hollow at any wall.', 'Ни при одной из проверенных толщин построить оболочку не удалось.')
+      .replace(/It hollows at a wall of ([\d.]+) mm at least — not bisected further: /g, 'Оболочку удалось построить при толщине стенки $1 мм. Верхнюю границу не уточняли. ')
+      .replace(/Not bisected: /g, 'Предельную толщину не определяли. ')
+      .replace(/over budget \(a try takes about (\d+) (m?s), the diagnosis (\d+) (m?s) at most\)/g, function (_, trial, unit, total, limit) {
+        return 'Превышено время диагностики (одна попытка занимает около ' + trial + (unit === 'ms' ? ' мс' : ' с') +
+          ', лимит на всю диагностику ' + total + (limit === 'ms' ? ' мс' : ' с') + ')'
+      })
+      .replace(/No wall of ([\d.]+) mm fits where the body is under ([\d.]+) mm: /g, 'Стенку толщиной $1 мм нельзя построить там, где толщина тела меньше $2 мм. ')
+      .replace(/(?:shell before (.+?), or )?cut an inner body \(a sketch's inset, offsetBody\) from it instead\./g, function (_, before) {
+        return (before ? 'Постройте оболочку до операции ' + before + ' или вычтите' : 'Вычтите') +
+          ' внутреннее тело, построенное по смещённому контуру эскиза или командой offsetBody.'
+      })
+      .replace('Shelling: the wall is as thick as the body — nothing is left inside to take away', 'Толщина стенки равна толщине тела. Внутри не остаётся материала для удаления.')
+      .replace(/\. грань /g, '. Грань ')
+      .replace(/; and (\d+) more/g, ', ещё $1').replace(/; and /g, '. ')
+      .replace(/ between грань (.+?) and грань /g, ' между гранями $1 и ').replace(/ on грань /g, ' на грани ')
+      .replace(/ and грань /g, ' и грань ').replace(/, ([\d.]+) mm wide at /g, ', ширина $1 мм в точке ')
+      .replace(/ at ([\d.]+)° at /g, ' под углом $1° в точке ').replace(/ mm at /g, ' мм в точке ')
+      .replace(/\(([-\d.]+), ([-\d.]+), ([-\d.]+)\)/g, '($1; $2; $3)')
+      .replace(/(\d)\.(\d)/g, '$1,$2')
+      .replace(/\uE000(\d+)\uE001/g, function (_, i) { return names[i] })
+  }
+  function buildMessage(s) {
+    if (/^(Read off the body before any shell was tried|A wall of [\d.]+ mm does not fit the body|None of the faces this shell opens is found on )/.test(s)) return shellReport(s)
+    if (s.startsWith('The cut takes the whole of ')) {
+      return s.replace(/The cut takes the whole of (.+?): nothing of it is left, and a feature after this one that works on it fails\./g,
+        'Вырез полностью удаляет тело «$1». Последующие операции, использующие это тело, завершатся ошибкой.')
+    }
+    var chain = /^(?:(?:Building the sketch face|Making the sheet|Extruding): )*(\d+) of the (\d+) pieces of a chain(?: \(the pieces ([\d, ]+) in that order\))? do not meet the pieces before them end to end — the chain has a gap or is out of order\.$/.exec(s)
+    if (chain) return 'Элементов, не соединённых с предыдущими по концам: ' + chain[1] + ' из ' + chain[2] + '. ' +
+      (chain[3] ? 'Порядок элементов: ' + chain[3] + '. ' : '') + 'В цепочке есть разрыв или нарушен порядок элементов.'
+    return null
+  }
+  function featureName(s) {
+    return /^[A-Z][a-zA-Z ]* \d+$/.test(s) ? (trCore(s, true) || s) : s
+  }
+  function bodyName(s) {
+    return /^Solid \d+$/.test(s) ? 'Тело ' + s.slice(6) : s
+  }
   function structuredText(s) {
+    if (/^Project opened — .+\.scanruler\.$/i.test(s)) return s.replace(/^Project opened — /, 'Проект открыт — ')
     // A warning may be one JSX node with its icon attached.
+    var warning = s.startsWith('⚠ ') ? '⚠ ' : ''
+    var build = buildMessage(s.slice(warning.length))
+    if (build) return warning + build
     if (s.startsWith('⚠ ') && !exact.has(s) && exact.has(s.slice(2))) return '⚠ ' + exact.get(s.slice(2))
     var marking = /^(Marking off — .+) · Enter or middle-click (saves|creates) it$/.exec(s)
     if (marking) {
@@ -201,8 +299,14 @@
     }
     var m = /^(\d+) pieces?(?: · (\d+) relations?)? on (XY|XZ|YZ) plane at ([XYZ]) = ([+−\d.-]+)$/.exec(s)
     if (m) return 'Элементов эскиза: ' + m[1] + (m[2] ? ', связей: ' + m[2] : '') + '. Плоскость ' + m[3] + ', ' + m[4] + ' = ' + displayLength(m[5])
-    m = /^(New body|Join|Cut) · (to a plane|[+−\d.-]+ (?:mm|in)) · (\d+) profiles? of (.+)$/.exec(s)
-    if (m) return (trCore(m[1], true) || m[1]) + ' · ' + (m[2] === 'to a plane' ? 'до плоскости' : displayLength(m[2])) + ' · профилей: ' + m[3] + ' из эскиза «' + (/^Sketch \d+$/.test(m[4]) ? trCore(m[4], true) : m[4]) + '»'
+    m = /^([\d.]+ (?:mm|in)) wall — (.+?) hollowed to a \1 wall, (\d+) faces? opened:(.*)$/.exec(s)
+    if (m) return 'Оболочка «' + bodyName(m[2]) + '» · толщина стенки: ' + displayLength(m[1]) + ' · удалено граней: ' + m[3] + (m[4] ? ' — ' + (trCore(m[4].trim(), true) || m[4].trim()) : '')
+    m = /^(New body|Join|Cut|Cuts .+?|Joins .+?|Join · touches no body, a body of its own) · (between planes|to a plane|[+−\d.-]+ (?:mm|in)) · (\d+) profiles? of (.+)$/.exec(s)
+    if (m) {
+      var op = {'New body': 'Новое тело', Join: 'Объединение', Cut: 'Вырез', 'Join · touches no body, a body of its own': 'Нет контакта с другими телами. Создано отдельное тело'}[m[1]]
+      if (!op) op = (m[1].startsWith('Cuts ') ? 'Вырез из ' : 'Объединение с ') + '«' + m[1].slice(m[1].indexOf(' ') + 1).split(', ').map(bodyName).join('», «') + '»'
+      return op + ' · ' + (m[2] === 'between planes' ? 'между плоскостями' : m[2] === 'to a plane' ? 'до плоскости' : displayLength(m[2])) + ' · профилей: ' + m[3] + ' из эскиза «' + (/^Sketch \d+$/.test(m[4]) ? trCore(m[4], true) : m[4]) + '»'
+    }
     m = /^(.+): ([+−-]?\d+(?:\.\d+)? (?:mm|in)) offset from (.+) — linked, it follows its sources\. Open it to unlink\.$/.exec(s)
     if (m) return displayName(m[1]) + ': смещение от ' + locationName(m[3]) + ' на ' + displayLength(m[2]) + '. Элемент связан с исходной геометрией. Связь можно разорвать в редакторе.'
     m = /^along (.+), ([+−-]?\d+(?:\.\d+)? (?:mm|in))(?:, tilted ([+−-]?\d+(?:\.\d+)?)°)?$/.exec(s)
@@ -280,6 +384,8 @@
 
   function trText(el, s) {
     if (el.matches) {
+      if (el.matches('[data-test="feature-row"] > .name')) return featureName(s)
+      if (s.trim() === 'against' && el.closest && el.closest('[data-test="re-map-stats"]')) return s.replace('against', 'относительно')
       if (el.matches('[data-test="sketch-plane"]')) {
         var plane = /^On (XY|XZ|YZ) plane at ([XYZ]) = (.+?)(?: · (\d+) slice chains?)?$/.exec(s)
         if (plane) return 'Плоскость ' + plane[1] + ' при ' + plane[2] + ' = ' + displayLength(plane[3]) +
@@ -459,7 +565,7 @@
       if (cur == null) continue
       var rec = st && st[a]
       var src = rec && cur === rec.out ? rec.src : cur
-      var row = a === 'title' && el.closest && el.closest('[data-test="element-row"]')
+      var row = a === 'title' && el.closest && el.closest('[data-test="element-row"], [data-test="feature-row"]')
       var name = row && rowName(row)
       var out
       // Only replace the name slot of the button, even for names such as "Edit".
@@ -467,7 +573,7 @@
         var split = src.indexOf(' ') + 1
         var masked = src.slice(0, split) + '\uE000' + src.slice(split + name.length)
         var translated = tr(masked)
-        out = translated && translated.replace('\uE000', function () { return displayName(name) })
+        out = translated && translated.replace('\uE000', function () { return row.matches('[data-test="feature-row"]') ? featureName(name) : displayName(name) })
       } else if ((a === 'title' || a === 'aria-label') && el.matches('[data-test^="sketch-tool-"], [data-test^="sketch-mode-"]')) {
         out = a === 'title' ? sketchToolTitle(src) : sketchToolLabel(src)
       } else if (a === 'title' && el.matches('[data-test="sketch-status"]')) {

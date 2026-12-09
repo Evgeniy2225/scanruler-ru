@@ -1,0 +1,11 @@
+{
+  "The extrusion has no length.": "Длина выдавливания равна нулю.",
+  "A plane this extrusion reaches to runs along it, so it never ends it.": "Ограничивающая плоскость параллельна направлению выдавливания. Она не задаёт его длину.",
+  "the sheet has no pieces.": "В эскизе нет элементов для построения поверхности.",
+  "Making the sheet: the sheet has no pieces.": "В эскизе нет элементов для построения поверхности.",
+  "Making the sheet: the sheet has no direction.": "Не задано направление построения поверхности.",
+  "Making the sheet: the sheet has no height.": "Высота поверхности равна нулю.",
+  "Extruding: the extrusion has no length.": "Длина выдавливания равна нулю.",
+  "The cut meets no body — there is nothing for it to take out.": "Вырез не пересекает ни одного тела. Удалять нечего.",
+  "The cut left no closed solid (did it take the whole body?) — tried exact, keeping splits, fuzzy 0.0001 mm and fuzzy 0.001 mm; both bodies check valid alone, so the trouble is where they meet — faces flush on one another or touching along a line: make them overlap, or move one a hair.": "После выреза не осталось замкнутого твёрдого тела. Возможно, вырез удалил его целиком. Проверены точный расчёт, расчёт с сохранением разбиений и допуски 0,0001 мм и 0,001 мм. По отдельности оба тела корректны. Их грани могут совпадать или соприкасаться по линии. Увеличьте перекрытие тел или немного сдвиньте одно из них."
+}
