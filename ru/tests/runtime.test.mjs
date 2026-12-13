@@ -291,3 +291,18 @@ test('project names and reverse engineering feature titles', () => {
   assert.match(tr('Cuts Solid 1 · 12 mm · 1 profile of Shell QA'), /Вырез из «Тело 1».*12 мм.*Shell QA/)
   assert.match(tr('1 mm wall — Solid 1 hollowed to a 1 mm wall, 0 faces opened: '), /Тело 1.*1 мм.*граней: 0/)
 })
+
+test('0.15 face marking, measurement details and project revisions', () => {
+  const { tr } = load().window.scanrulerRu
+  assert.equal(tr('1,472 points marked'), 'Размечено точек: 1 472')
+  assert.match(tr('σ 0.0200 mm · cylindricity 0.1158 mm · 1,467 of 1,472 points'), /0,0200 мм · цилиндричность 0,1158 мм · 1 467 из 1 472 точек/)
+  assert.equal(tr('Project saved: Shell-001.scanruler — 1.25 MB.'), 'Проект сохранён: Shell-001.scanruler — 1,25 МБ.')
+  assert.match(tr('Offset these 3 faces together by one distance — a cylinder in radius, any other face along its outward normal'), /граней: 3/)
+  assert.equal(tr('Close note'), 'Закрыть заметку')
+})
+test('0.15 trim and move face keep counts, names and distances', () => {
+  const { tr } = load().window.scanrulerRu
+  assert.match(tr('⚠ Not closed. Red marks 4 open edges and 1 edge shared by more than two faces. 3 of 5 cut faces were kept. Create saves them as a surface body.'), /рёбер: 4.*граней: 1.*3 из 5.*поверхностное тело/)
+  assert.match(tr('+2 mm · 3 faces — 3 faces of Solid 2 offset by 2 mm — cylinders in radius, the rest along their outward normals: A'), /Тело 2.*3.*2 мм/)
+  assert.match(tr('Moving these faces would move a face not picked with them: A. A face tangent to a moved one moves with it — a round, and the wall past the round. Pick it too, or move a flat face or a whole cylinder, which moves on its own.'), /невыбранные грани \(1\): A/)
+})

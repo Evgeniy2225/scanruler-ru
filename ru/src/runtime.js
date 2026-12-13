@@ -12,16 +12,27 @@
   var lang = 'ru'
   try { lang = localStorage.getItem(LS) || 'ru' } catch (e) {}
 
+  try {
+    var requested = new URLSearchParams(location.search).get('lang')
+    if (['en', 'ru', 'de'].includes(requested)) lang = requested
+  } catch (e) {}
   function toggle() {
-    try { localStorage.setItem(LS, lang === 'ru' ? 'en' : 'ru') } catch (e) {}
-    location.reload()
+    if (lang !== 'de') { switchOverlay(lang === 'ru' ? 'en' : 'ru'); return }
+    var select = document.querySelector('select[data-test="language"]')
+    if (select) {
+      select.value = 'ru'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    } else {
+      try { localStorage.setItem(LS, 'ru') } catch (e) {}
+      location.reload()
+    }
   }
   document.addEventListener('keydown', function (e) {
     if (e.altKey && e.shiftKey && (e.code === 'KeyL')) { e.preventDefault(); toggle() }
   }, true)
   var api = window.scanrulerRu = { lang: lang, toggle: toggle, missing: function () { return Array.from(missing) } }
   var missing = new Set()
-  if (lang !== 'ru') { document.documentElement.lang = 'en'; return }
+  document.documentElement.lang = lang
 
   var DICT = window.__SCANRULER_RU_DICT || {}
   var exact = new Map()
@@ -154,10 +165,9 @@
     m = /^Delete all (\d+) notes? for the agent\? This cannot be undone\.$/.exec(s)
     return m ? 'Удалить все заметки для агента (' + m[1] + ')? Это действие нельзя отменить.' : s
   }
-  if (typeof window.confirm === 'function') {
-    var nativeConfirm = window.confirm
-    window.confirm = function (message) { return nativeConfirm.call(window, confirmation(message)) }
-  }
+  var nativeConfirm = window.confirm
+  function confirmRu(message) { return nativeConfirm.call(window, confirmation(message)) }
+  if (lang === 'ru' && typeof nativeConfirm === 'function') window.confirm = confirmRu
 
   // The expression grammar has its own vocabulary. A parameter or function
   // name may coincide with a UI label, such as Shell, and must stay literal.
@@ -258,6 +268,7 @@
         return (before ? 'Постройте оболочку до операции ' + before + ' или вычтите' : 'Вычтите') +
           ' внутреннее тело, построенное по смещённому контуру эскиза или командой offsetBody.'
       })
+      .replace("Shelling: the kernel's offset of the body inward by the wall failed (offset: operation failed, with no result)", 'При построении оболочки ядру не удалось сместить поверхность тела внутрь на толщину стенки. Операция не дала результата.')
       .replace('Shelling: the wall is as thick as the body — nothing is left inside to take away', 'Толщина стенки равна толщине тела. Внутри не остаётся материала для удаления.')
       .replace(/\. грань /g, '. Грань ')
       .replace(/; and (\d+) more/g, ', ещё $1').replace(/; and /g, '. ')
@@ -285,7 +296,41 @@
   function bodyName(s) {
     return /^Solid \d+$/.test(s) ? 'Тело ' + s.slice(6) : s
   }
+  function featureMessage(s) {
+    var move = /^A Move face on the body: the faces round (?:them|it) run on or are cut back to meet (?:them|it), and a round on (?:their rims|its rim) stays where it is(.*)$/.exec(s)
+    if (move) return 'Операция «Сдвиг грани» продлевает или обрезает соседние грани до новой границы. Скругление на кромке остаётся на месте.' + move[1]
+      .replace(/ — tick the box to change (.+?) instead, and they do\./, ' Чтобы скругления тоже сместились, установите флажок для изменения операции «$1».')
+      .replace(/ — what made (?:them|it) cannot be changed instead, since (.+)\.$/, function (_, reason) { return ' Нельзя изменить исходную операцию. Причина — ' + (trCore(reason, true) || reason) + '.' })
+    var count = /^([\d,]+) points? marked$/.exec(s)
+    if (count) return 'Размечено точек: ' + count[1].replace(/,/g, ' ')
+    var fitting = /^Fitting ((?:Plane|Sphere|Circle|Point|Line|Cylinder|Cone|Torus) \d+)$/.exec(s)
+    if (fitting) return 'Вписывание элемента «' + (trCore(fitting[1], true) || fitting[1]) + '»'
+    if (/^σ [\d.]+ (mm|in) · /.test(s)) {
+      var labels = {cylindricity:'цилиндричность', flatness:'плоскостность', sphericity:'сферичность', circularity:'круглость', length:'длина', arc:'дуга', min:'мин.', max:'макс.', ring:'кольцо', tube:'трубка', round:'скругление', 'free Ø':'свободный Ø', 'Ø held':'Ø зафиксирован'}
+      return s.replace(/([\d,]+) of ([\d,]+) points?$/, function (_, used, total) {
+        return (used + ' из ' + total).replace(/,/g, ' ') + ' точек'
+      }).replace(/\b(cylindricity|flatness|sphericity|circularity|length|arc|min|max|ring|tube|round)\b|free Ø|Ø held/g, function (k) { return labels[k] })
+        .replace(/ mm\b/g, ' мм').replace(/ in\b/g, ' дюйм.').replace(/(\d)\.(\d)/g, '$1,$2')
+    }
+    var m = /^Project saved: (.+) — ([\d.]+) MB\.$/.exec(s)
+    if (m) return 'Проект сохранён: ' + m[1] + ' — ' + displayLength(m[2]) + ' МБ.'
+    m = /^Closed solid of (.+) from (\d+) of the (\d+) cut faces\.$/.exec(s)
+    if (m) return 'Замкнутое тело объёмом ' + m[1].replace('mm³', 'мм³').replace('in³', 'дюйм³') + '. Использовано граней после обрезки: ' + m[2] + ' из ' + m[3] + '.'
+    m = /^⚠ Not closed\. (?:Red marks (.+?)\. )?(\d+) of (\d+) cut faces were kept\. Create saves them as a surface body\.$/.exec(s)
+    if (m) return '⚠ Оболочка не замкнута. ' + (m[1] ? 'Красным выделены проблемные рёбра. ' + m[1].replace(/(\d+) open edges?/, 'Граничных рёбер: $1').replace(' and ', '. ').replace(/(\d+) edges? shared by more than two faces/, 'Рёбер, общих более чем для двух граней: $1') + '. ' : '') + 'После обрезки оставлено граней: ' + m[2] + ' из ' + m[3] + '. Нажмите «Создать», чтобы сохранить их как поверхностное тело.'
+    m = /^(?:⚠ )?Moving (?:this face|these faces) would move (a face|\d+ faces) not picked with (?:it|them): (.+)\. A face tangent .+/.exec(s)
+    var kernel = /^(?:⚠ )?Moving the faces: (a face|\d+ faces) not picked would move with (?:it|them) — the kernel .+/.exec(s)
+    if (m || kernel) {
+      var count = (m || kernel)[1].split(' ')[0]
+      return (s.startsWith('⚠') ? '⚠ ' : '') + 'Сместятся также невыбранные грани (' + (count === 'a' ? '1' : count) + ')' + (m ? ': ' + (trCore(m[2], true) || m[2]) : '') + '. Вместе с выбранной гранью смещаются касательные к ней поверхности, включая скругление и стенку за ним. Выберите их тоже или сместите отдельно плоскую грань либо весь цилиндр.'
+    }
+    m = /^(?:[+−\d.-]+ (?:mm|in) · \d+ faces — )?(\d+) faces of (.+?) offset by (.+?) — cylinders in radius, the rest along their outward normals: (.+)$/.exec(s)
+    if (m) return 'Смещено граней тела «' + bodyName(m[2]) + '»: ' + m[1] + '. Смещение на ' + displayLength(m[3]) + ' для цилиндров по радиусу, для остальных граней вдоль внешней нормали. ' + (trCore(m[4], true) || m[4])
+    return null
+  }
   function structuredText(s) {
+    var feature = featureMessage(s)
+    if (feature) return feature
     if (/^Project opened — .+\.scanruler\.$/i.test(s)) return s.replace(/^Project opened — /, 'Проект открыт — ')
     // A warning may be one JSX node with its icon attached.
     var warning = s.startsWith('⚠ ') ? '⚠ ' : ''
@@ -579,6 +624,7 @@
       } else if (a === 'title' && el.matches('[data-test="sketch-status"]')) {
         out = src.split('\n').map(sketchStatusLine).join('\n')
       } else if (a === 'title' && el.matches && el.matches('[data-test="parameter-value"]')) out = expressionText(src) || tr(src)
+      else if (a === 'placeholder' && el.matches && el.matches('[data-test="draft-name"]') && /^[A-Za-z]+ undefined$/.test(src)) out = tr(src.split(' ')[0]) || src.split(' ')[0]
       else if (a === 'placeholder' && el.matches && el.matches('[data-test="known-diameter"]') && src === 'free') out = 'По скану'
       else out = tr(src)
       if (out == null || out === cur) continue
@@ -643,15 +689,78 @@
       }
     }
   })
-  function start() {
-    document.documentElement.lang = 'ru'
+  // The native picker controls React's language. Russian uses its English
+  // source and an overlay, so changing languages must first restore the DOM.
+  function syncPicker() {
+    var select = document.querySelector('select[data-test="language"]')
+    if (!select) return
+    if (!select.querySelector('option[value="ru"]')) {
+      var option = document.createElement('option')
+      option.value = option.lang = 'ru'
+      option.textContent = 'Русский'
+      select.appendChild(option)
+      // React may reset the controlled value without a DOM mutation.
+      // Watch just this field while the settings dialog is mounted.
+      function keepSelection() {
+        if (!select.isConnected) return
+        if (lang === 'ru' && select.value !== 'ru') select.value = 'ru'
+        window.requestAnimationFrame(keepSelection)
+      }
+      window.requestAnimationFrame(keepSelection)
+    }
+    if (lang === 'ru' && select.value !== 'ru') select.value = 'ru'
+  }
+  function switchOverlay(next) {
+    if (lang === 'ru' && next !== 'ru') {
+      mo.disconnect()
+      pending.clear()
+      var nodes = document.createTreeWalker(document.documentElement, 5)
+      while (nodes.nextNode()) {
+        var n = nodes.currentNode, rec = textState.get(n), attrs = attrState.get(n)
+        if (rec && n.nodeValue === rec.out) n.nodeValue = rec.src
+        if (attrs) Object.keys(attrs).forEach(function (key) {
+          if (n.getAttribute(key) === attrs[key].out) n.setAttribute(key, attrs[key].src)
+        })
+      }
+      textState = new WeakMap()
+      attrState = new WeakMap()
+      if (window.confirm === confirmRu) window.confirm = nativeConfirm
+    }
+    api.lang = lang = next
+    try { localStorage.setItem(LS, next) } catch (e) {}
+    document.documentElement.lang = next
+    if (next === 'ru') {
+      if (typeof nativeConfirm === 'function') window.confirm = confirmRu
+      translatePage()
+    } else {
+      var select = document.querySelector('select[data-test="language"]')
+      if (select && next === 'en') select.value = 'en'
+    }
+  }
+  document.addEventListener('change', function (e) {
+    if (!e.target.matches || !e.target.matches('select[data-test="language"]')) return
+    var next = e.target.value
+    if (next === 'ru') {
+      e.target.value = 'en'
+      Promise.resolve().then(function () { switchOverlay('ru') })
+    } else if (lang === 'ru') switchOverlay(next)
+    else api.lang = lang = next
+  }, true)
+  function translatePage() {
     walk(document.documentElement)
     fitHelpCards()
-    window.addEventListener('resize', fitHelpCards)
     mo.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS })
+    syncPicker()
+  }
+  function start() {
+    document.documentElement.lang = lang
+    if (lang === 'ru') translatePage()
+    window.addEventListener('resize', function () { if (lang === 'ru') fitHelpCards() })
+    syncPicker()
+    new MutationObserver(syncPicker).observe(document.documentElement, { subtree: true, childList: true })
   }
   // The title lives in <head>, which exists already when this runs.
   if (document.body) start()
   else document.addEventListener('DOMContentLoaded', start)
-  if (!document.body) { var t = document.querySelector('title'); if (t) { var r = tr(t.textContent); if (r) t.textContent = r } }
+  if (lang === 'ru' && !document.body) { var t = document.querySelector('title'); if (t) { var r = tr(t.textContent); if (r && t.firstChild) setText(t.firstChild, t.textContent, r) } }
 })()
