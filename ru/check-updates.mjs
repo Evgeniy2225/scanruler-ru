@@ -99,9 +99,63 @@ export async function offerUpdates(results, { ask, install, log = console.log })
   return changed
 }
 
+// The installed manifest is authoritative for an app-only update. For a
+// language pack update use the manifest at that exact release tag, never main.
+export function testedWith(pkg, version) {
+  return pkg?.name === 'scanruler-ru' && Array.isArray(pkg.testedScanRuler) &&
+    /^\d+\.\d+\.\d+$/.test(version) && pkg.testedScanRuler.includes(version)
+}
+
+export function firstRelease(pkg) {
+  const versions = pkg?.testedScanRuler
+  if (!Array.isArray(versions) || !versions.length || !versions.every(v => testedWith(pkg, v))) {
+    throw new Error('В русификаторе не указана проверенная версия ScanRuler.')
+  }
+  const version = [...versions].sort(compareVersions).at(-1)
+  return { version, tag: 'v' + version }
+}
+
+export async function planUpdates([app, ru], { readManifest = readFile, fetchImpl = fetch, signal = AbortSignal.timeout(TIMEOUT_MS) } = {}) {
+  const local = await Promise.all(COMPONENTS.map(async c => {
+    try {
+      const pkg = JSON.parse(await readManifest(c.manifest, 'utf8'))
+      parseVersion(pkg.version)
+      if (pkg.name === c.packageName) return pkg
+    } catch { /* No automatic installation without a known local version. */ }
+  }))
+  const [program, pack] = local
+  const deferred = (r, why) => ({ message: '[i] ' + r.component.name + ' ' + r.version + ': ' + why + '. Установка отложена.' })
+  const results = [app, ru]
+  if (app.component && (!program || program.version !== app.installed || !testedWith(pack, app.version))) {
+    results[0] = deferred(app, 'совместимость с установленным русификатором не подтверждена')
+  }
+  if (ru.component) {
+    let candidate
+    if (program && pack && pack.version === ru.installed && /^v?\d+\.\d+\.\d+$/.test(ru.tag) && ru.tag.replace(/^v/, '') === ru.version) {
+      try {
+        const response = await fetchImpl('https://raw.githubusercontent.com/Evgeniy2225/scanruler-ru/' + ru.tag + '/ru/package.json', { signal, redirect: 'error' })
+        if (response.ok) candidate = await response.json()
+      } catch { /* Keep the installed version on timeout or unavailable metadata. */ }
+    }
+    if (candidate?.version !== ru.version || !testedWith(candidate, program?.version)) {
+      results[1] = deferred(ru, 'совместимость с установленной программой не подтверждена')
+    } else if (results[0].component && !testedWith(candidate, app.version)) {
+      // Each prompt can be declined independently. Do not offer two choices
+      // whose combination is untested; prefer the current language pack.
+      results[1] = deferred(ru, 'сначала выберите версию программы и повторите проверку')
+    }
+  }
+  if (program && pack && !testedWith(pack, program.version)) {
+    results.push({ message: '[?] Совместимость ScanRuler ' + program.version + ' и русификатора ' + pack.version + ' не подтверждена.' })
+  }
+  return results
+}
+
 export async function main() {
   console.log('\nПроверка обновлений ScanRuler и русификатора (до 8 секунд)…')
-  const results = await Promise.all(COMPONENTS.map(component => inspectComponent(component)))
+  const signal = AbortSignal.timeout(TIMEOUT_MS)
+  const releases = await Promise.all(COMPONENTS.map(component => inspectComponent(component)))
+  const results = await planUpdates(releases, { signal })
   results.forEach(result => console.log(result.message))
   if (process.argv.includes('--install') && results.some(result => result.component)) {
     if (!process.stdin.isTTY) console.log('Нет интерактивной консоли: установка пропущена.')

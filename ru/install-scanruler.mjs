@@ -2,7 +2,7 @@
 import { access, lstat, readdir, mkdtemp, rename, rmdir, readFile, open, unlink } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { latestRelease, isYes } from './check-updates.mjs'
+import { firstRelease, isYes } from './check-updates.mjs'
 import { run } from './install-update.mjs'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const exists = path => lstat(path).then(() => true, error => { if (error.code === 'ENOENT') return false; throw error })
@@ -35,7 +35,7 @@ export async function installScanRuler(root = ROOT) {
   await run('git', ['--version'], root)
   const ru = JSON.parse(await readFile(join(root, 'ru/package.json'), 'utf8'))
   if (ru.name !== 'scanruler-ru') throw new Error('Рядом с BAT-файлом должна находиться папка ru из архива русификатора.')
-  const release = await latestRelease('CNCKitchen/scanruler')
+  const release = firstRelease(ru)
   const lockPath = join(root, '.scanruler-install.lock')
   const lock = await open(lockPath, 'wx').catch(() => { throw new Error('Другая установка уже запущена или остался файл .scanruler-install.lock. Проверьте другие окна установки.') })
   let stage
@@ -70,7 +70,7 @@ export async function main() {
   if (process.argv.includes('--prompt')) {
     if (!process.stdin.isTTY) { console.log('Нет интерактивной консоли. Установка пропущена.'); return }
     console.log(`ScanRuler ещё не установлен. Папка установки: ${ROOT}`)
-    console.log('Будет загружен последний стабильный релиз. Нужны интернет, Git и свободное место для сборки.')
+    console.log('Будет загружена версия, проверенная с этим русификатором. Нужны интернет, Git и свободное место для сборки.')
     const {createInterface} = await import('node:readline/promises')
     const rl = createInterface({input:process.stdin, output:process.stdout})
     let answer

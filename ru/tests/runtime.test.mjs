@@ -306,3 +306,30 @@ test('0.15 trim and move face keep counts, names and distances', () => {
   assert.match(tr('+2 mm · 3 faces — 3 faces of Solid 2 offset by 2 mm — cylinders in radius, the rest along their outward normals: A'), /Тело 2.*3.*2 мм/)
   assert.match(tr('Moving these faces would move a face not picked with them: A. A face tangent to a moved one moves with it — a round, and the wall past the round. Pick it too, or move a flat face or a whole cylinder, which moves on its own.'), /невыбранные грани \(1\): A/)
 })
+test('0.15.1 fold and display titles stay scoped to the known sections', () => {
+  const { tr } = load().window.scanrulerRu
+  assert.equal(tr('Fold Elements away'), 'Свернуть раздел «Элементы»')
+  assert.equal(tr('Open Deformation'), 'Развернуть раздел «Деформация»')
+  assert.equal(tr('Fold Volume error away'), 'Свернуть раздел «Объёмная ошибка»')
+  assert.equal(tr('Scan: how it is drawn'), 'Настройки отображения скана')
+  assert.equal(tr('Reference: how it is drawn'), 'Настройки отображения эталона')
+  assert.equal(tr('Fold user part away'), null)
+})
+test('0.15.1 scan import combines status clauses and preserves names, dimensions and counts', () => {
+  const { tr } = load().window.scanrulerRu
+  const ready = 'Pick an element type in the panel to start measuring.'
+  const scale = 'Scale part, under Alignment, sets it from a length measured on the real part.'
+  assert.match(tr(ready + ' It is 0.028 mm across — its units look off: ' + scale), /измерение.*0,028 мм.*Масштаб детали/)
+  assert.match(tr(ready + ' Photogrammetry gives a part no true size: ' + scale), /измерение.*Фотограмметрия.*Масштаб детали/)
+  assert.match(tr('Read in inches and converted to millimetres. Coloured from Shell 2.0.png. ' + ready), /дюймы.*миллиметры.*Shell 2\.0\.png.*измерение/)
+  assert.match(tr('Cut from STEP to 0.05 mm. 2 surfaces did not convert — the part is open at 3 places. ' + ready), /0,05 мм.*2.*3.*измерение/)
+  assert.match(tr('Large mesh (1,200,000 triangles) — fits may take a moment. Pick an element type to start.'), /1 200 000 треугольников/)
+})
+
+test('shell direction and wall thickness use localized units', () => {
+  const { tr } = load().window.scanrulerRu
+  assert.equal(tr('Thicken 20 mm inward'), 'Утолщить внутрь на 20 мм')
+  assert.equal(tr('Thicken 1.25 mm outward'), 'Утолщить наружу на 1,25 мм')
+  assert.equal(tr('Thicken 2 mm to both sides'), 'Утолщить в обе стороны на 2 мм')
+  assert.match(tr('Hollow with a 0.125 in wall'), /стенкой 0,125 дюйм\./)
+})

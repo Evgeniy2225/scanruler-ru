@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
-import { compareVersions, parseVersion } from './check-updates.mjs'
+import { compareVersions, parseVersion, testedWith } from './check-updates.mjs'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const BATS = ['Запустить ScanRuler.bat', 'Обновить ScanRuler.bat', 'Подключить Claude.bat', 'Подключить ChatGPT.bat', 'Установить ScanRuler.bat']
 const exists = path => stat(path).then(() => true, () => false)
@@ -81,6 +81,8 @@ try {
   await run('powershell.exe', ['-NoProfile','-ExecutionPolicy','Bypass','-File',script,archive,extracted], root)
   const pkg = JSON.parse(await readFile(join(extracted,'ru/package.json'), 'utf8'))
   if (pkg.name !== 'scanruler-ru' || pkg.version !== update.version) throw new Error('Версия в архиве не соответствует релизу')
+  const app = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
+  if (app.name !== 'scanruler' || !testedWith(pkg, app.version)) throw new Error('Архив не проверен с установленной версией ScanRuler.')
   for (const name of ['ru/apply.mjs','ru/scanruler-ru.js',...BATS]) if (!await exists(join(extracted,name))) throw new Error(`В архиве нет ${name}`)
   // Prepare the translated page before replacing anything in the installation.
   const names = ['ru', ...BATS]
@@ -144,7 +146,11 @@ export async function installUpdate(update, root = ROOT) {
   try {
     tempBase = await realpath(tmpdir())
     temp = await mkdtemp(join(tempBase,'scanruler-update-'))
-    if (update.component.repo === 'CNCKitchen/scanruler') await installApp(update,root,temp)
+    if (update.component.repo === 'CNCKitchen/scanruler') {
+      const pack = JSON.parse(await readFile(join(root, 'ru/package.json'), 'utf8'))
+      if (!testedWith(pack, update.version)) throw new Error('Русификатор не проверен с этой версией ScanRuler.')
+      await installApp(update,root,temp)
+    }
     else if (update.component.repo === 'Evgeniy2225/scanruler-ru') await installRu(update,root,temp)
     else throw new Error('Неизвестный источник обновления')
   } finally {

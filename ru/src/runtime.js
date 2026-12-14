@@ -140,6 +140,7 @@
     if (r && /^(Free fit Ø |The surface here fits a (?:cylinder|sphere) of Ø |Cut from STEP to |Islands, under )/.test(core)) {
       r = displayLength(r).replace(/ µm/g, ' мкм')
     }
+    if (r && /^Mirrored the part across (XY|YZ|XZ) plane, /.test(core)) r = r.replace(/(XY|YZ|XZ) plane,/, 'плоскости $1,')
     if (r && core.endsWith('. Settings → Agents.')) r = r.replace('.. Настройки', '. Настройки')
     if (r && core.includes('saved fit') && core.includes('could not be found again')) r = r.replace(/\.\)\./g, ').')
     return r == null ? null : m[1] + r + m[3]
@@ -328,7 +329,57 @@
     if (m) return 'Смещено граней тела «' + bodyName(m[2]) + '»: ' + m[1] + '. Смещение на ' + displayLength(m[3]) + ' для цилиндров по радиусу, для остальных граней вдоль внешней нормали. ' + (trCore(m[4], true) || m[4])
     return null
   }
+  // scanImport joins file, conversion, measurement and scale notices in one
+  // node. Match complete clauses so dots in filenames and decimals survive.
+  function scanStatus(s) {
+    var ready = 'Pick an element type in the panel to start measuring.'
+    if (!s.includes(ready) && !s.includes('triangles) — fits may take a moment.')) return null
+    var m = /^(.*?)(Pick an element type in the panel to start measuring\.|Large mesh \(([\d,]+) triangles\) — fits may take a moment\. Pick an element type to start\.)(.*)$/.exec(s)
+    if (!m) return null
+    var prefix = m[1].trim(), parts = []
+    function consume(pattern, render) {
+      var found = pattern.exec(prefix)
+      if (!found) return
+      parts.push(render(found))
+      prefix = prefix.slice(found[0].length).trim()
+    }
+    consume(/^Read in (.+?) and converted to millimetres\./, function (x) {
+      var unit = {metres: 'м', centimetres: 'см', inches: 'дюймы'}[x[1]] || x[1]
+      return 'Исходные единицы — ' + unit + '. Размеры переведены в миллиметры.'
+    })
+    consume(/^Coloured from (.+)\.$/, function (x) { return 'Цвета загружены из файлов: ' + x[1] + '.' })
+    consume(/^This OBJ has a texture \((.+)\) that did not come with it — open the OBJ, its \.mtl and the image together \(select all three, or drop their folder\) to see the scan in colour\./, function (x) {
+      return 'Не загружена текстура OBJ (' + x[1] + '). Чтобы увидеть скан в цвете, откройте вместе OBJ, его файл .mtl и изображение или перетащите папку с ними.'
+    })
+    consume(/^Cut from STEP to ([\d.]+ (?:mm|in|µm))\./, function (x) { return 'Сетка построена по STEP с допуском ' + displayLength(x[1]).replace(' µm', ' мкм') + '.' })
+    consume(/^(?:(\d[\d,]*) surfaces? did not convert|The conversion is incomplete)(?: — the part is open at (one|[\d,]+) places?)?\./, function (x) {
+      return (x[1] ? 'Не удалось преобразовать поверхностей: ' + x[1].replace(/,/g, ' ') + '.' : 'Преобразование выполнено не полностью.') +
+        (x[2] ? ' Незамкнутых участков: ' + (x[2] === 'one' ? '1' : x[2].replace(/,/g, ' ')) + '.' : '')
+    })
+    if (prefix) return null
+    parts.push(m[3] ? 'Крупная сетка (' + m[3].replace(/,/g, ' ') + ' треугольников). Вписывание может занять некоторое время. Выберите тип элемента, чтобы начать.' : exact.get(ready))
+    if (m[4]) {
+      var rest = m[4].trim()
+      var warning = /^Sharp edges are shaded smooth: .*?try a larger angle\./.exec(rest)
+      if (warning) { parts.push(trCore(warning[0], true) || warning[0]); rest = rest.slice(warning[0].length).trim() }
+      if (rest) {
+        var size = /^It is (.+?) across — its units look off: /.exec(rest)
+        if (size) rest = rest.replace(size[1], displayLength(size[1]))
+        parts.push(trCore(rest, true) || rest)
+      }
+    }
+    return parts.join(' ')
+  }
   function structuredText(s) {
+    var thicken = /^Thicken ([\d.]+ (?:mm|in)) (inward|outward|to both sides)$/.exec(s)
+    if (thicken) return 'Утолщить ' + ({inward: 'внутрь', outward: 'наружу', 'to both sides': 'в обе стороны'})[thicken[2]] + ' на ' + displayLength(thicken[1])
+    var hollow = /^Hollow with a ([\d.]+ (?:mm|in)) wall$/.exec(s)
+    if (hollow) return 'Создать оболочку со стенкой ' + displayLength(hollow[1])
+    var metric = /^(Holes, under |Scan within ±)([\d.]+ (?:mm|in|µm))$/.exec(s)
+    if (metric) return (metric[1] === 'Holes, under ' ? 'Отверстия меньше ' : 'Отклонение скана в пределах ±') + displayLength(metric[2]).replace(' µm', ' мкм')
+    if (/^This scan is [\d.]+ (?:mm|in) across — /.test(s)) return trCore(s.replace(/([\d.]+ (?:mm|in)) across/, function (_, size) { return displayLength(size) + ' across' }), true)
+    var status = scanStatus(s)
+    if (status) return status
     var feature = featureMessage(s)
     if (feature) return feature
     if (/^Project opened — .+\.scanruler\.$/i.test(s)) return s.replace(/^Project opened — /, 'Проект открыт — ')
