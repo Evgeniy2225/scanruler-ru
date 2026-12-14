@@ -13,3 +13,20 @@ html[lang=ru] .kindrow.featurekeys button span{white-space:normal;text-overflow:
 html[lang=ru] [data-test="pending-edit"] .name,
 html[lang=ru] [data-test="reduce-result"] .kv .name {white-space:normal;overflow-wrap:anywhere;line-height:1.2}
 html[lang=ru] .ctx-head[data-ru-element-name] {text-transform:none}
+/* В узкой панели оставляем имя и показание в одной колонке, а кнопки — справа. */
+html[lang=ru] .kv[data-test="element-row"]:has(> .name + b) {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) repeat(3,auto);
+  gap:2px 4px;
+}
+html[lang=ru] .kv[data-test="element-row"]:has(> .name + b) > :is(.dot,.kind,button.x) {
+  grid-row:1 / span 2;
+}
+html[lang=ru] .kv[data-test="element-row"] > .name:has(+ b) {grid-area:1 / 2}
+html[lang=ru] .kv[data-test="element-row"] > .name + b {grid-area:2 / 2;text-align:left}
+html[lang=ru] .kv[data-test="element-row"] > .name:has(+ b),
+html[lang=ru] .kv[data-test="element-row"] > .name + b {
+  white-space:normal;
+  overflow-wrap:anywhere;
+  line-height:1.35;
+}

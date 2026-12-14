@@ -333,3 +333,28 @@ test('shell direction and wall thickness use localized units', () => {
   assert.equal(tr('Thicken 2 mm to both sides'), 'Утолщить в обе стороны на 2 мм')
   assert.match(tr('Hollow with a 0.125 in wall'), /стенкой 0,125 дюйм\./)
 })
+
+test('Hole size preserves direction, units, count and operation type', () => {
+  const { tr } = load().window.scanrulerRu
+  assert.equal(tr('Hole made 11.000 mm across, from 10.000 mm; the surface round it followed at 1,201 points.'), 'Диаметр отверстия изменён с 10,000 мм до 11,000 мм. Смещено точек прилегающей поверхности: 1 201.')
+  assert.equal(tr('Boss made 1.5 in across, from 2 in, by a boolean.'), 'Диаметр выступа изменён с 2 дюйм. до 1,5 дюйм. булевой операцией.')
+  assert.equal(tr('Hole made 11.000 mm across, from 10.000 mm; the surface round it followed at 0 points. Ctrl+Z puts it back.'), 'Диаметр отверстия изменён с 10,000 мм до 11,000 мм. Смещено точек прилегающей поверхности: 0. Для отмены нажмите Ctrl+Z.')
+  assert.equal(tr('Boss made 28.000 mm across, from 30.000 mm, by a boolean. Ctrl+Z puts it back.'), 'Диаметр выступа изменён с 30,000 мм до 28,000 мм булевой операцией. Для отмены нажмите Ctrl+Z.')
+  assert.equal(tr('Hole Ø10.00 mm made Ø11.00 mm'), 'Отверстие Ø10,00 мм → Ø11,00 мм')
+  assert.equal(tr('Boss Ø30.00 mm made Ø28.00 mm by a boolean'), 'Выступ Ø30,00 мм → Ø28,00 мм (булева операция)')
+  assert.equal(tr('Ø −2.00 mm'), 'Ø −2,00 мм')
+  assert.equal(tr('Ø0.25 in'), 'Ø0,25 дюйм.')
+  assert.equal(tr('Hole Ø10.obj'), null)
+})
+
+test('Hole size translates limits, split hint, help and history', () => {
+  const { tr } = load().window.scanrulerRu
+  assert.match(tr('That would run the hole into the surface round it. 18.42 mm is the largest it can be made.'), /Максимальный диаметр — 18,42 мм\.$/)
+  assert.match(tr('That would fold the surface round the boss over itself. 0.1 in is the smallest it can be made.'), /Минимальный диаметр — 0,1 дюйм\.$/)
+  assert.equal(tr('Click') + tr(' a hole or boss on the part — they are drawn green.'), 'Щёлкните по отверстию или выступу на детали. Они выделены зелёным.')
+  assert.equal(tr('Mesh worker: bores'), 'Обработка сетки: поиск отверстий и выступов')
+  assert.equal(tr('Mesh worker: set edited'), 'Обработка сетки: обновление рабочей копии')
+  assert.equal(tr('More about Hole size'), 'Справка: «Диаметр»')
+  assert.equal(tr('Undo: Mesh Tools: resize a hole — Ctrl+Z'), 'Отменить: изменение диаметра — Ctrl+Z')
+  assert.equal(tr('Redone: Mesh Tools: choose how a hole is resized.'), 'Повторено: выбор способа изменения диаметра.')
+})

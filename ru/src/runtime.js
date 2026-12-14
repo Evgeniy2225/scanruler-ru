@@ -370,7 +370,26 @@
     }
     return parts.join(' ')
   }
+  function boreText(s) {
+    var m = /^(Hole|Boss) made ([\d.]+ (?:mm|in)) across, from ([\d.]+ (?:mm|in))(?:, by a boolean|; the surface round it followed at ([\d,\s]+) points)\.(?: (Ctrl\+Z|⌘Z) puts it back\.)?$/.exec(s)
+    if (m) {
+      var result = 'Диаметр ' + (m[1] === 'Hole' ? 'отверстия' : 'выступа') + ' изменён с ' + displayLength(m[3]) + ' до ' + displayLength(m[2])
+      if (m[4]) result = result.replace(/\.$/, '') + '. Смещено точек прилегающей поверхности: ' + m[4].replace(/,/g, '\u00a0') + '.'
+      else result += ' булевой операцией.'
+      return result + (m[5] ? ' Для отмены нажмите ' + m[5] + '.' : '')
+    }
+    m = /^(Hole|Boss) Ø([\d.]+ (?:mm|in)) made Ø([\d.]+ (?:mm|in))( by a boolean)?$/.exec(s)
+    if (m) return (m[1] === 'Hole' ? 'Отверстие' : 'Выступ') + ' Ø' + displayLength(m[2]) + ' → Ø' + displayLength(m[3]) + (m[4] ? ' (булева операция)' : '')
+    if (/^Ø(?: [−+-])?[\d.]+ (?:mm|in)$/.test(s)) return displayLength(s)
+    if (/^That would (?:run the (?:hole|boss) into|fold the surface round the (?:hole|boss) over)/.test(s)) {
+      var size = / ([\d.]+ (?:mm|in)) is the (?:largest|smallest) it can be made\.$/.exec(s)
+      if (size) return trCore(s.replace(size[1], displayLength(size[1]).replace(/\.$/, '')), true)
+    }
+    return null
+  }
   function structuredText(s) {
+    var bore = boreText(s)
+    if (bore) return bore
     var thicken = /^Thicken ([\d.]+ (?:mm|in)) (inward|outward|to both sides)$/.exec(s)
     if (thicken) return 'Утолщить ' + ({inward: 'внутрь', outward: 'наружу', 'to both sides': 'в обе стороны'})[thicken[2]] + ' на ' + displayLength(thicken[1])
     var hollow = /^Hollow with a ([\d.]+ (?:mm|in)) wall$/.exec(s)
@@ -495,6 +514,7 @@
         var solved = /^Solved · (?:(\d+) closed regions?|no closed region yet)$/.exec(s)
         if (solved) return 'Решено · Замкнутых областей: ' + (solved[1] || '0')
       }
+      if (el.matches('[data-test="bore-current"] b') && /^[\d.]+ (?:mm|in)$/.test(s)) return displayLength(s)
       if (el.matches('[data-test="parameter-error"]')) return expressionText(s.trim()) || tr(s)
       if (el.matches('[data-test="sketch-constraints"] .name, [data-test="sketch-inferred-chip"]')) return sketchConstraint(s)
       if (el.matches('.viewport-label .label-title') && /^(XY|XZ|YZ) plane through the centre$/.test(s)) return tr(s)
