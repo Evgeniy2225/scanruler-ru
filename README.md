@@ -1,6 +1,6 @@
 # ScanRuler RU
 
-Русский интерфейс для [ScanRuler от CNC Kitchen](https://github.com/CNCKitchen/scanruler). Версия русификатора **0.1.21** предназначена для **ScanRuler 0.15.0, 0.15.1 и 0.15.2**.
+Русский интерфейс для [ScanRuler от CNC Kitchen](https://github.com/CNCKitchen/scanruler). Версия русификатора **0.1.22** предназначена для **ScanRuler 0.15.0–0.15.4**.
 
 **[Скачать русификатор для Windows](https://github.com/Evgeniy2225/scanruler-ru/releases/latest)**
 
