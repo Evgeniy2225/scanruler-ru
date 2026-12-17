@@ -30,3 +30,6 @@ html[lang=ru] .kv[data-test="element-row"] > .name + b {
   overflow-wrap:anywhere;
   line-height:1.35;
 }
+
+/* При ручной разметке подсказка включает счётчик точек и клавиши подтверждения. */
+html[lang=ru] .hintchip {width:max-content;white-space:normal;overflow-wrap:anywhere;line-height:1.3}

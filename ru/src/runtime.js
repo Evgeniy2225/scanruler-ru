@@ -387,7 +387,35 @@
     }
     return null
   }
+  // The marking toolbar appends counts, navigation and confirmation to one text node.
+  function liveMarkHint(s) {
+    var m = /^(Click a face to take it for|Drag a window over|Draw a lasso around|Drag the brush over|Drag a straight line over) the (plane|cylinder|cone|sphere|circle|round|point|line|element|surface to measure|surface to fit on)(?: · (Ctrl|⌘|Cmd)-drag draws (freehand|a straight line))?(?: · ([\d,]+) points? marked)? · right-drag rubs out · Shift-drag orbits · Esc to navigate, twice to (discard|close)(?: · Enter or middle-click (saves|creates) it)?$/.exec(s)
+    if (!m) return null
+    var actions = {
+      'Click a face to take it for': 'Щёлкните по грани',
+      'Drag a window over': 'Выделите рамкой',
+      'Draw a lasso around': 'Обведите лассо',
+      'Drag the brush over': 'Проведите кистью',
+      'Drag a straight line over': 'Проведите прямую'
+    }
+    var targets = {plane:'Плоскость', cylinder:'Цилиндр', cone:'Конус', sphere:'Сфера', circle:'Окружность', round:'Тор', point:'Точка', line:'Линия', element:'Элемент', 'surface to measure':'Измеряемая поверхность', 'surface to fit on':'Поверхность для подгонки'}
+    var parts = [targets[m[2]] + ' — ' + actions[m[1]].toLowerCase()]
+    if (m[3]) parts.push(m[3] + (m[4] === 'freehand' ? ' + перетаскивание — от руки' : ' + перетаскивание — прямая'))
+    if (m[5]) parts.push('Отмечено точек: ' + m[5].replace(/,/g, '\u00a0'))
+    parts.push('ПКМ — стереть', 'Shift + перетаскивание — вращать', 'Esc — навигация, дважды — ' + (m[6] === 'close' ? 'закрыть' : 'отменить'))
+    if (m[7]) parts.push('Enter или средняя кнопка мыши — ' + (m[7] === 'saves' ? 'сохранить' : 'создать'))
+    return parts.join(' · ')
+  }
   function structuredText(s) {
+    if (s.includes(' · right-drag rubs out · ')) {
+      var live = liveMarkHint(s)
+      if (live) return live
+    }
+    var patch = /^([\d.]+ × [\d.]+ (?:mm|in)) patch(?: · flatness ([\d.]+ (?:mm|in)))?(?: · ([\d,]+) of ([\d,]+) points?)?$/.exec(s)
+    if (patch && (patch[2] || patch[3])) return 'Участок ' + displayLength(patch[1]) +
+      (patch[2] ? ' · Отклонение от плоскостности ' + displayLength(patch[2]) : '') +
+      (patch[3] ? ' · Точек использовано: ' + (patch[3] + ' из ' + patch[4]).replace(/,/g, '\u00a0') : '')
+    if (/^\d{1,3}(?:,\d{3})+ triangles$/.test(s)) return 'Треугольников: ' + s.split(' ')[0].replace(/,/g, '\u00a0')
     var bore = boreText(s)
     if (bore) return bore
     var thicken = /^Thicken ([\d.]+ (?:mm|in)) (inward|outward|to both sides)$/.exec(s)
@@ -407,10 +435,12 @@
     var build = buildMessage(s.slice(warning.length))
     if (build) return warning + build
     if (s.startsWith('⚠ ') && !exact.has(s) && exact.has(s.slice(2))) return '⚠ ' + exact.get(s.slice(2))
-    var marking = /^(Marking off — .+) · Enter or middle-click (saves|creates) it$/.exec(s)
-    if (marking) {
-      var hint = trCore(marking[1], true)
-      if (hint) return hint + (marking[2] === 'saves' ? ' Enter или средняя кнопка мыши сохраняет изменения.' : ' Enter или средняя кнопка мыши создаёт элемент.')
+    var idle = /^Marking off — orbit and pan as usual · pick a tool in the panel to mark(?: · ([\d,]+) points? marked)? · Esc (discards the element|discards the changes|closes)(?: · Enter or middle-click (saves|creates) it)?$/.exec(s)
+    if (idle) {
+      var exit = {'discards the element':'отменить создание элемента', 'discards the changes':'отменить изменения', closes:'закрыть'}
+      return 'Навигация — вращайте или перемещайте вид · Для разметки выберите инструмент на панели' +
+        (idle[1] ? ' · Отмечено точек: ' + idle[1].replace(/,/g, '\u00a0') : '') + ' · Esc — ' + exit[idle[2]] +
+        (idle[3] ? ' · Enter или средняя кнопка мыши — ' + (idle[3] === 'saves' ? 'сохранить' : 'создать') : '')
     }
     var m = /^(\d+) pieces?(?: · (\d+) relations?)? on (XY|XZ|YZ) plane at ([XYZ]) = ([+−\d.-]+)$/.exec(s)
     if (m) return 'Элементов эскиза: ' + m[1] + (m[2] ? ', связей: ' + m[2] : '') + '. Плоскость ' + m[3] + ', ' + m[4] + ' = ' + displayLength(m[5])
@@ -499,6 +529,8 @@
 
   function trText(el, s) {
     if (el.matches) {
+      if (/^σ [\d.]+$/.test(s) && el.matches('[data-test="draft-status"] b')) return displayLength(s)
+      if (/^(MM|IN)$/.test(s) && el.matches('[data-test="draft-status"] span')) return s === 'MM' ? 'мм' : 'дюйм.'
       if (el.matches('[data-test="feature-row"] > .name')) return featureName(s)
       if (s.trim() === 'against' && el.closest && el.closest('[data-test="re-map-stats"]')) return s.replace('against', 'относительно')
       if (el.matches('[data-test="sketch-plane"]')) {

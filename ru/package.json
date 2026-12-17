@@ -1,7 +1,7 @@
 {
   "name": "scanruler-ru",
-  "version": "0.1.22",
-  "testedScanRuler": ["0.15.0", "0.15.1", "0.15.2", "0.15.3", "0.15.4"],
+  "version": "0.1.23",
+  "testedScanRuler": ["0.15.0", "0.15.1", "0.15.2", "0.15.3", "0.15.4", "0.15.5"],
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-only",

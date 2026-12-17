@@ -358,3 +358,28 @@ test('Hole size translates limits, split hint, help and history', () => {
   assert.equal(tr('Undo: Mesh Tools: resize a hole — Ctrl+Z'), 'Отменить: изменение диаметра — Ctrl+Z')
   assert.equal(tr('Redone: Mesh Tools: choose how a hole is resized.'), 'Повторено: выбор способа изменения диаметра.')
 })
+
+test('manual marking keeps counts, targets, shortcuts and confirmation together', () => {
+  const { tr } = load().window.scanrulerRu
+  const rest = ' · right-drag rubs out · Shift-drag orbits · Esc to navigate, twice to discard'
+  const hint = tr('Click a face to take it for the plane · 3,201 points marked' + rest + ' · Enter or middle-click creates it')
+  assert.match(hint, /^Плоскость — щёлкните по грани · Отмечено точек: 3\u00a0201 .*Shift.*Esc.*Enter или средняя кнопка мыши — создать$/)
+  assert.match(tr('Drag the brush over the cylinder · Ctrl-drag draws a straight line · 1 point marked' + rest + ' · Enter or middle-click saves it'), /Цилиндр.*Ctrl.*прямая.*точек: 1 .*сохранить$/)
+  assert.match(tr('Draw a lasso around the round' + rest), /^Тор .*отменить$/)
+  assert.match(tr('Drag a window over the surface to measure' + rest.replace('discard','close')), /^Измеряемая поверхность .*закрыть$/)
+  assert.equal(tr('plane.step'), null)
+})
+test('plane preview preserves precision, units and point totals', () => {
+  const { tr } = load().window.scanrulerRu
+  assert.equal(tr('20.18 × 20.18 mm patch · flatness 0.0000 mm · 3,201 of 3,201 points'), 'Участок 20,18 × 20,18 мм · Отклонение от плоскостности 0,0000 мм · Точек использовано: 3\u00a0201 из 3\u00a0201')
+  assert.equal(tr('1.50 × 2.75 in patch · 7 of 9 points'), 'Участок 1,50 × 2,75 дюйм. · Точек использовано: 7 из 9')
+  assert.equal(tr('74,882 triangles'), 'Треугольников: 74\u00a0882')
+})
+
+test('leaving manual marking with a selection keeps the navigation hint in Russian', () => {
+  const { tr } = load().window.scanrulerRu
+  const head = 'Marking off — orbit and pan as usual · pick a tool in the panel to mark'
+  assert.match(tr(head + ' · 3,201 points marked · Esc discards the element · Enter or middle-click creates it'), /^Навигация.*Отмечено точек: 3\u00a0201 · Esc — отменить создание элемента · Enter.*создать$/)
+  assert.match(tr(head + ' · Esc discards the changes · Enter or middle-click saves it'), /Esc — отменить изменения · Enter.*сохранить$/)
+  assert.match(tr(head + ' · Esc closes'), /Esc — закрыть$/)
+})
