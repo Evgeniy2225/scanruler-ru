@@ -383,3 +383,49 @@ test('leaving manual marking with a selection keeps the navigation hint in Russi
   assert.match(tr(head + ' · Esc discards the changes · Enter or middle-click saves it'), /Esc — отменить изменения · Enter.*сохранить$/)
   assert.match(tr(head + ' · Esc closes'), /Esc — закрыть$/)
 })
+
+test('workspace activities and short worker status labels', () => {
+  const { tr } = load().window.scanrulerRu
+  for (const [en, ru] of [
+    ['Loading the CAD kernel…', 'Загрузка CAD-ядра…'], ['Building the part…', 'Построение детали…'],
+    ['Reducing the scan…', 'Упрощение сетки…'], ['Wrapping…', 'Построение оболочки…'], ['Trimming…', 'Обрезка…'],
+    ['CAD kernel worker: reference', 'Подготовка сетки модели…'], ['CAD kernel worker: export step', 'Экспорт в STEP…'],
+    ['Project worker: unpack', 'Распаковка проекта…'], ['CAD kernel worker: build', 'Построение детали…'],
+    ['Project worker: pack', 'Упаковка проекта…'],
+    ['Mesh worker: triangles', 'Подготовка треугольников сетки…'],
+    ['Mesh worker: select', 'Выбор вершин в области…'],
+    ['Mesh worker: remove islands', 'Удаление изолированных компонентов сетки…'],
+    ['Mesh worker: edited deviation', 'Расчёт отклонений изменённой сетки от скана…'],
+    ['Mesh worker: recrease edited', 'Обновление острых кромок изменённой сетки…'],
+    ['Mesh worker: find break', 'Поиск поверхности излома…'],
+    ['Mesh worker: reduce', 'Упрощение сетки…'], ['Mesh worker: trim to scan', 'Обрезка тела по скану…'],
+    ['Wrap worker: wrap', 'Построение оболочки…'], ['Making the break a slab…', 'Создание тонкого слоя вдоль поверхности излома…']
+  ]) assert.equal(tr(en), ru)
+})
+
+test('wrap progress keeps the stage, percent and pass, omitting the repeated heading only on the workspace card', async () => {
+  let notify
+  const context = {
+    window: { __SCANRULER_RU_DICT: dict }, localStorage: { getItem: () => 'ru' },
+    document: { documentElement: {}, addEventListener() {}, querySelector() {}, querySelectorAll: () => [] },
+    MutationObserver: class { constructor(cb) { notify = cb } }
+  }
+  runInNewContext(runtime, context)
+  const text = { nodeType: 3 }
+  const el = { nodeType: 1, nodeName: 'SPAN', isConnected: true, childNodes: [text], getElementsByTagName: () => [],
+    matches: s => s === '[data-test="workspace-busy"] .busynote' }
+  text.parentNode = el
+  for (const [source, expected] of [
+    ['measuring the distance to the part, 0 %', 'Расчёт расстояний до детали, 0 %'],
+    ['measuring the distance from the outside, 47 %', 'Расчёт расстояний от внешней области, 47 %'],
+    ['building the wrap, 100 %', 'Формирование поверхности, 100 %'],
+    ['snapping onto the part, 62 %', 'Привязка к поверхности детали, 62 %'],
+    ['reducing the wrap, pass 3', 'Упрощение сетки, проход 3']
+  ]) {
+    text.nodeValue = 'Wrapping — ' + source + '…'
+    assert.equal(context.window.scanrulerRu.tr(text.nodeValue), 'Построение оболочки — ' + expected[0].toLowerCase() + expected.slice(1) + '…')
+    notify([{ type: 'characterData', target: text }])
+    await Promise.resolve()
+    assert.equal(text.nodeValue, expected + '…')
+  }
+})

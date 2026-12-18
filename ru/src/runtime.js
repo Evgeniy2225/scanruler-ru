@@ -528,6 +528,11 @@
   }, true)
 
   function trText(el, s) {
+    // The workspace card already names the operation. Keep the full label in the status bar.
+    if (s.startsWith('Wrapping — ') && el.matches && el.matches('[data-test="workspace-busy"] .busynote')) {
+      var stage = tr(s)
+      if (stage) return stage.replace(/^Построение оболочки — (.)/, function (_, first) { return first.toUpperCase() })
+    }
     if (el.matches) {
       if (/^σ [\d.]+$/.test(s) && el.matches('[data-test="draft-status"] b')) return displayLength(s)
       if (/^(MM|IN)$/.test(s) && el.matches('[data-test="draft-status"] span')) return s === 'MM' ? 'мм' : 'дюйм.'
