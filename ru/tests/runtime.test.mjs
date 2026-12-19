@@ -443,3 +443,13 @@ test('STEP volume keeps precision and units without changing file names', () => 
   assert.equal(tr('0.06102 in³'), '0,06102 дюйм³')
   assert.equal(tr('TEST-01_P02.1.step'), null)
 })
+
+test('imprint translates the version line without changing the product version or file names', () => {
+  const { tr } = load().window.scanrulerRu
+  for (const version of ['0.15.9', '0.15.10']) {
+    const prefix = 'ScanRuler v' + version
+    assert.equal(tr(prefix + ' — quote the number when reporting a problem.'), prefix + ' — укажите номер при сообщении о проблеме.')
+    assert.equal(tr(prefix) ?? prefix, prefix)
+    assert.equal(tr(prefix + '.step') ?? prefix + '.step', prefix + '.step')
+  }
+})

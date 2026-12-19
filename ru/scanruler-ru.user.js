@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ScanRuler RU — русский интерфейс
 // @namespace    scanruler-ru
-// @version      0.1.25
+// @version      0.1.26
 // @description  Русификатор интерфейса ScanRuler by CNC Kitchen. Alt+Shift+L — RU/EN.
 // @match        https://scanruler.com/*
 // @match        http://127.0.0.1/*
@@ -424,6 +424,9 @@ window.__SCANRULER_RU_DICT={"% of the scan ·":"% результата скан�
     return parts.join(' · ')
   }
   function structuredText(s) {
+    // The imprint now renders the version and the existing message in one text node.
+    var imprint = /^(ScanRuler v\d+\.\d+\.\d+ )(— quote the number when reporting a problem\.)$/.exec(s)
+    if (imprint && exact.has(imprint[2])) return imprint[1] + exact.get(imprint[2])
     if (s.includes(' · right-drag rubs out · ')) {
       var live = liveMarkHint(s)
       if (live) return live
