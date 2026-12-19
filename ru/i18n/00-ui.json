@@ -133,7 +133,7 @@
 "A Move face on the body: the walls round {0} must stand square to it, and rounds on {1} do not follow{2}": "«Сдвиг грани» на теле: стенки вокруг {0} должны быть перпендикулярны ей, а скругления на {1} не следуют{2}",
 "A block": "Блок высотой",
 "A block through the part along the plane’s normal, drawn here and written to the STEP file as a solid": "Блок через деталь вдоль нормали плоскости, рисуется здесь и записывается в STEP как тело",
-"A body for every solid in the file, in the frame the file was drawn in, named as the file names its parts. Put them in place with": "По телу на каждое тело в файле, в системе координат файла, с именами деталей из файла. Расставьте их с помощью",
+"A body for every solid in the file, in the frame the file was drawn in, named as the file names its parts. Put them in place with": "Твёрдые тела импортируются по отдельности. Имена деталей и система координат сохраняются. Чтобы изменить положение тела, используйте команду",
 "A body of its own, whatever it overlaps — a tool to cut the scan with in Mesh Tools": "Отдельное тело, что бы ни перекрывало, — инструмент для разреза скана в «Инструментах сетки»",
 "A boolean needs the mesh closed: close its holes with": "Булевой операции нужна замкнутая сетка: закройте её отверстия с помощью",
 "A boolean with a solid": "Булева операция с телом",

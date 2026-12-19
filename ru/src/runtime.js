@@ -141,6 +141,9 @@
       r = displayLength(r).replace(/ µm/g, ' мкм')
     }
     if (r && /^Mirrored the part across (XY|YZ|XZ) plane, /.test(core)) r = r.replace(/(XY|YZ|XZ) plane,/, 'плоскости $1,')
+    if (r && /^(?:The file holds )?[\d.]+ (?:mm|in)³(?: of solid.*)?$/.test(core)) {
+      r = r.replace(/(\d)\.(\d+)(?= (?:мм|дюйм)³)/g, '$1,$2')
+    }
     if (r && core.endsWith('. Settings → Agents.')) r = r.replace('.. Настройки', '. Настройки')
     if (r && core.includes('saved fit') && core.includes('could not be found again')) r = r.replace(/\.\)\./g, ').')
     return r == null ? null : m[1] + r + m[3]

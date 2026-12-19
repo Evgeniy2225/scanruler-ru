@@ -153,8 +153,8 @@ test('ScanRuler 0.11.4 translates nested reduction progress and stale preview me
 test('reviewed labels preserve product names, STEP volume and file details', () => {
   const { tr } = load().window.scanrulerRu
   assert.equal(tr('Solid Edge'), 'Solid Edge')
-  assert.equal(tr('The file holds 12.5 mm³ of solid.'), 'Объём твёрдых тел в файле: 12.5 мм³.')
-  assert.match(tr('The file holds 12.5 mm³ of solid, and faces without an inside — a surface body.'), /12\.5 мм³\..*поверхностное тело/)
+  assert.equal(tr('The file holds 12.5 mm³ of solid.'), 'Объём твёрдых тел в файле: 12,5 мм³.')
+  assert.match(tr('The file holds 12.5 mm³ of solid, and faces without an inside — a surface body.'), /12,5 мм³\..*поверхностное тело/)
   assert.match(tr('Invalid OBJ face index on line 184.'), /строке 184 файла OBJ/)
   assert.equal(tr('No reference loaded'), 'Эталон не загружен')
 })
@@ -428,4 +428,18 @@ test('wrap progress keeps the stage, percent and pass, omitting the repeated hea
     await Promise.resolve()
     assert.equal(text.nodeValue, expected + '…')
   }
+})
+
+test('Reverse STEP hand-off refusal and part identifiers', () => {
+  const { tr } = load().window.scanrulerRu
+  assert.equal(tr('A sketch or a feature is open in the Reverse engineer: finish it or cancel it first.'), 'В разделе «Обратное проектирование» открыт эскиз или идёт редактирование операции. Сначала завершите редактирование или отмените его.')
+  for (const id of ['TEST-01_P02', 'TEST-01_P02.step', 'TEST-01_P02.stp']) assert.equal(tr(id) ?? id, id)
+})
+
+test('STEP volume keeps precision and units without changing file names', () => {
+  const { tr } = load().window.scanrulerRu
+  assert.equal(tr('1000.0 mm³'), '1000,0 мм³')
+  assert.equal(tr('The file holds 16000.0 mm³ of solid.'), 'Объём твёрдых тел в файле: 16000,0 мм³.')
+  assert.equal(tr('0.06102 in³'), '0,06102 дюйм³')
+  assert.equal(tr('TEST-01_P02.1.step'), null)
 })
