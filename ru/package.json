@@ -1,6 +1,6 @@
 {
   "name": "scanruler-ru",
-  "version": "0.1.26",
+  "version": "0.1.27",
   "testedScanRuler": ["0.15.0", "0.15.1", "0.15.2", "0.15.3", "0.15.4", "0.15.5", "0.15.6", "0.15.9", "0.15.10"],
   "private": true,
   "type": "module",

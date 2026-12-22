@@ -144,6 +144,7 @@
     if (r && /^(?:The file holds )?[\d.]+ (?:mm|in)³(?: of solid.*)?$/.test(core)) {
       r = r.replace(/(\d)\.(\d+)(?= (?:мм|дюйм)³)/g, '$1,$2')
     }
+    if (r && /^(?:[\d, ]+ triangles? · STEP at |Reference loaded — |×[\d.e+-]+ — the part |A factor of |The lengths disagree by up to )/.test(core)) r = displayLength(r)
     if (r && core.endsWith('. Settings → Agents.')) r = r.replace('.. Настройки', '. Настройки')
     if (r && core.includes('saved fit') && core.includes('could not be found again')) r = r.replace(/\.\)\./g, ').')
     return r == null ? null : m[1] + r + m[3]
@@ -409,7 +410,41 @@
     if (m[7]) parts.push('Enter или средняя кнопка мыши — ' + (m[7] === 'saves' ? 'сохранить' : 'создать'))
     return parts.join(' · ')
   }
+  // The alignment panel renders several catalog messages in a single text node.
+  function alignmentNote(s) {
+    var symmetry = /^Settled on (.+): it is the (XY|XZ|YZ) plane now — ([XYZ]) turned ([\d.]+)° onto its normal, the zero point moved ([\d.]+ (?:mm|in)) onto it\. The steps below are this pose as points; change a side or a direction if it reads the part differently than you do\.$/.exec(s)
+    if (symmetry) {
+      var scan = /^the scan’s mirror plane \(σ ([\d.]+ (?:mm|in))(, a loose match)?\)$/.exec(symmetry[1])
+      var base = scan ? 'плоскости симметрии скана (σ ' + displayLength(scan[1]) + (scan[2] ? ', низкая точность' : '') + ')' : 'плоскости «' + symmetry[1] + '»'
+      return 'Деталь выровнена по ' + base + '. Теперь это плоскость ' + symmetry[2] + '. Ось ' + symmetry[3] +
+        ' повёрнута на ' + displayLength(symmetry[4]) + '° до совмещения с нормалью. Начало координат перенесено в плоскость на ' +
+        displayLength(symmetry[5]) + '. Ниже положение задано точками. При необходимости измените сторону или направление.'
+    }
+    var parts = /^(.+?\.)(?: ((?:Its largest face|Squared to its largest face) .+?by area\.))? (The part stands on .+?, its long side along X\.) (Change a side or a direction below if it reads the part differently than you do\.)$/.exec(s)
+    if (!parts || !exact.has(parts[3]) || !exact.has(parts[4])) return null
+    var read = trCore(parts[1], true)
+    if (!read) return null
+    var out = [read]
+    if (parts[2]) {
+      var face = /^(Its largest face|Squared to its largest face) \(square to ([XYZ]), ([\d., ]+) (mm|in)²\) (?:stands|— it stands) ([\d.]+°) off(?: square)?; the faces square to each axis lean off it by (.+), by area\.$/.exec(parts[2])
+      if (!face) return null
+      if (face[1] === 'Squared to its largest face') out.push('Деталь выровнена по наибольшей грани.')
+      out.push('Отклонение наибольшей грани (' + displayLength(face[3]) + (face[4] === 'mm' ? ' мм²' : ' дюйм²') + ') от перпендикулярности к оси ' +
+        face[2] + ' составляет ' + displayLength(face[5]) + '. Средние отклонения по осям с учётом площади граней: ' + displayLength(face[6]) + '.')
+    }
+    return out.concat(exact.get(parts[3]), exact.get(parts[4])).join(' ')
+  }
   function structuredText(s) {
+    if (/^(?:Read off the scan:|The scan shows no face|Settled on )/.test(s)) return alignmentNote(s)
+    if (/^[\d,]+ × [\d,]+ px$/.test(s)) return s.replace(/,/g, '\u00a0').replace(/ px$/, ' пикс.')
+    if (/^(?:Calibrated: |Nominal, from the file: )/.test(s)) {
+      var calibration = trCore(s, true)
+      if (calibration) return displayLength(calibration)
+    }
+    var reading = /^On the scan ([\d.]+ (?:mm|in))(?: — asks for (×[\d.e+-]+)(?:, ([+−-]?[\d.]+ %) off the average)?)?$/.exec(s)
+    if (reading) return 'На скане ' + displayLength(reading[1]) + (reading[2] ? ' — коэффициент ' + displayLength(reading[2]) : '') +
+      (reading[3] ? ', отклонение от среднего ' + displayLength(reading[3]) : '')
+
     // The imprint now renders the version and the existing message in one text node.
     var imprint = /^(ScanRuler v\d+\.\d+\.\d+ )(— quote the number when reporting a problem\.)$/.exec(s)
     if (imprint && exact.has(imprint[2])) return imprint[1] + exact.get(imprint[2])
@@ -657,6 +692,7 @@
       if (word === '— about') return s.replace(word, '— примерно')
       if (word === 'units') return s.replace(word, 'шт.')
     }
+    if (/^Length \d+$/.test(s) && el.closest && el.closest('[data-test^="scale-ref-"]')) return 'Длина ' + s.slice(7)
     // "From" selects how a scale is defined here; elsewhere it is a range's start.
     if (norm(s) === 'From' && el.closest && el.closest('[data-test="scale-box"]')) {
       return s.replace('From', 'Способ задания')
@@ -738,6 +774,7 @@
       } else if (a === 'title' && el.matches('[data-test="sketch-status"]')) {
         out = src.split('\n').map(sketchStatusLine).join('\n')
       } else if (a === 'title' && el.matches && el.matches('[data-test="parameter-value"]')) out = expressionText(src) || tr(src)
+      else if (a === 'placeholder' && el.matches && el.matches('[data-test="import-name"]') && /^Import \d+$/.test(src)) out = 'Импорт ' + src.slice(7)
       else if (a === 'placeholder' && el.matches && el.matches('[data-test="draft-name"]') && /^[A-Za-z]+ undefined$/.test(src)) out = tr(src.split(' ')[0]) || src.split(' ')[0]
       else if (a === 'placeholder' && el.matches && el.matches('[data-test="known-diameter"]') && src === 'free') out = 'По скану'
       else out = tr(src)

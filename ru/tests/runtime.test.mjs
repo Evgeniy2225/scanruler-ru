@@ -453,3 +453,64 @@ test('imprint translates the version line without changing the product version o
     assert.equal(tr(prefix + '.step') ?? prefix + '.step', prefix + '.step')
   }
 })
+test('manual alignment and marking preserve axes, angles and display units', () => {
+  const {tr} = load().window.scanrulerRu
+  for (const axis of ['X', 'Y', 'Z']) {
+    assert.equal(tr('Rotate about ' + axis + ' (°)'), 'Поворот вокруг ' + axis + ' (°)')
+    for (const [en,ru] of [['mm','мм'],['in','дюйм.']]) {
+      assert.equal(tr('Move ' + axis + ' (' + en + ')'), 'Сдвиг по ' + axis + ' (' + ru + ')')
+      assert.equal(tr('Brush Ø (' + en + ')'), 'Ø кисти (' + ru + ')')
+    }
+  }
+  assert.equal(tr('Import 1'), null)
+  assert.equal(tr('Length 2'), null)
+})
+
+test('alignment proposal keeps the angles, area, orientation and shares', () => {
+  const {tr} = load().window.scanrulerRu
+  const change = ' Change a side or a direction below if it reads the part differently than you do.'
+  const reads = [
+    'Read off the scan: 45 % of the surface is faces square to these axes.',
+    'Read off the scan: 45 % of the surface is faces square to these axes, 15 % more is wall running along them.',
+    'Read off the scan: the main axis from the round walls (50 % of the surface), zero on that axis; 45 % of the surface is faces square to the axes.',
+    'Read off the scan: the main axis from the round walls (50 % of the surface); 45 % of the surface is faces square to the axes.',
+  ]
+  for (const read of reads) {
+    for (const base of ['its largest flat face','its flattest side','an end of its main axis','the side the scan is open on']) {
+      const ending = ' The part stands on ' + base + ', its long side along X.' + change
+      for (const square of ['', ' Its largest face (square to Y, 384 mm²) stands 0.000° off square; the faces square to each axis lean off it by X 0.10°, Y 0.02°, Z 0.31°, by area.', ' Squared to its largest face (square to Y, 1.5 in²) — it stands 0.12° off; the faces square to each axis lean off it by X 0.10°, Y 0.02°, Z 0.31°, by area.']) {
+        const label = tr(read + square + ending)
+        assert.doesNotMatch(label, /[a-z]{2}/i)
+        assert.match(label, /45 %/)
+        if (square) assert.match(label,/X 0,10°, Y 0,02°, Z 0,31°/)
+        if (square.includes('mm²')) assert.match(label,/384 мм²/)
+        if (square.includes('in²')) assert.match(label,/1,5 дюйм²/)
+      }
+    }
+  }
+})
+
+test('symmetry preserves custom names and localizes measurements without changing the model', () => {
+  const {tr} = load().window.scanrulerRu
+  for (const source of ['the scan’s mirror plane (σ 0.003 mm, a loose match)', 'Length 2.5 (A)']) {
+    const label = tr('Settled on ' + source + ': it is the XZ plane now — Y turned 45.00° onto its normal, the zero point moved 7.07 mm onto it. The steps below are this pose as points; change a side or a direction if it reads the part differently than you do.')
+    assert.ok(label.includes(source.startsWith('the') ? 'σ 0,003 мм, низкая точность' : source))
+    assert.match(label, /XZ.*Y.*45,00°.*7,07 мм/)
+  }
+  assert.equal(tr('On the scan 3.405 mm — asks for ×1.2, −1.25 % off the average'), 'На скане 3,405 мм — коэффициент ×1,2, отклонение от среднего −1,25 %')
+  assert.match(tr('A factor of 0.00001 is out of reach — it must lie between 0.001 and 1000.'),/0,00001.*0,001.*1000/)
+})
+
+test('2D calibration keeps the precision, dpi, axes and pixel count', () => {
+  const {tr} = load().window.scanrulerRu
+  assert.equal(tr('1,440 × 860 px'),'1\u00a0440 × 860 пикс.')
+  assert.equal(tr('Calibrated: 3.6911 px/mm (≈93.8 dpi).'),'Откалибровано: 3,6911 пикс./мм (≈93,8 dpi).')
+  assert.equal(tr('Calibrated: X 99.87 · Y 99.90 px/in.'),'Откалибровано: X 99,87 · Y 99,90 пикс./дюйм.')
+  assert.equal(tr('Calibrated: 93.80 px/in.'),'Откалибровано: 93,80 пикс./дюйм.')
+})
+
+test('alignment dropdown includes the number of points in the right place', () => {
+  const {tr} = load().window.scanrulerRu
+  for (const n of [2,3]) assert.equal(tr('+ Pick '+n+' points on the scan…'), '+ Выбрать '+n+' точки на скане…')
+  assert.equal(tr('It is the part’s'),'Сторона детали')
+})
