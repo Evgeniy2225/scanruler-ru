@@ -1,0 +1,7 @@
+{
+  "How the instrument looks and behaves. It holds for as long as this page is open: this tool keeps nothing in your browser.": "Настройки оформления и управления действуют, пока открыта страница. Инструмент ничего не сохраняет в браузере.",
+  "Your files are processed entirely in your browser and are never uploaded.": "Файлы обрабатываются только в вашем браузере и не отправляются на сервер.",
+  "Your files are processed entirely in your browser and are never uploaded. The tool keeps nothing on your device: no cookies, no settings, no copy of your work.": "Файлы обрабатываются только в вашем браузере и не отправляются на сервер. Инструмент не сохраняет на устройстве файлы cookie, настройки или копии ваших данных.",
+  "This tool opens a 3D model: STL, PLY, OBJ, 3MF, GLB or STEP.": "Этот инструмент открывает только 3D-модели в форматах STL, PLY, OBJ, 3MF, GLB и STEP.",
+  "CNC Kitchen · 3D scan analysis": "CNC Kitchen · анализ 3D-сканов"
+}

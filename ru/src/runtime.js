@@ -434,7 +434,26 @@
     }
     return out.concat(exact.get(parts[3]), exact.get(parts[4])).join(' ')
   }
+  // Only the imprint can identify a custom tool. Do not feed its version
+  // line into broad element templates such as "Plane {0}" elsewhere.
+  function versionLine(s, inImprint) {
+    var m = /^(.+ v\d+\.\d+\.\d+ )(— quote the number when reporting a problem\.)$/.exec(s)
+    if (!m) return null
+    if ((inImprint || m[1].startsWith('ScanRuler v')) && exact.has(m[2])) return m[1] + exact.get(m[2])
+    return s
+  }
   function structuredText(s) {
+    // The status bar adds the warning sign before the same sample error.
+    var sample = /^(⚠ )?The sample scan could not be fetched: (\d{3})(?: (.+))?\.$/.exec(s)
+    if (sample) {
+      var reasons = { 'Bad Request': 'неверный запрос', 'Forbidden': 'доступ запрещён', 'Not Found': 'файл не найден',
+        'Request Timeout': 'время ожидания истекло', 'Too Many Requests': 'слишком много запросов',
+        'Internal Server Error': 'внутренняя ошибка сервера', 'Bad Gateway': 'ошибка шлюза',
+        'Service Unavailable': 'сервис недоступен', 'Gateway Timeout': 'шлюз не дождался ответа' }
+      var reason = Object.prototype.hasOwnProperty.call(reasons, sample[3]) ? reasons[sample[3]] : sample[3]
+      return (sample[1] || '') + 'Не удалось загрузить пример скана. Ошибка ' + sample[2] + (reason ? ' — ' + reason : '') + '.'
+    }
+    if (s === '⚠ The sample scan could not be fetched. Check the connection and try again.') return exact.has(s.slice(2)) ? '⚠ ' + exact.get(s.slice(2)) : null
     if (/^(?:Read off the scan:|The scan shows no face|Settled on )/.test(s)) return alignmentNote(s)
     if (/^[\d,]+ × [\d,]+ px$/.test(s)) return s.replace(/,/g, '\u00a0').replace(/ px$/, ' пикс.')
     if (/^(?:Calibrated: |Nominal, from the file: )/.test(s)) {
@@ -445,9 +464,7 @@
     if (reading) return 'На скане ' + displayLength(reading[1]) + (reading[2] ? ' — коэффициент ' + displayLength(reading[2]) : '') +
       (reading[3] ? ', отклонение от среднего ' + displayLength(reading[3]) : '')
 
-    // The imprint now renders the version and the existing message in one text node.
-    var imprint = /^(ScanRuler v\d+\.\d+\.\d+ )(— quote the number when reporting a problem\.)$/.exec(s)
-    if (imprint && exact.has(imprint[2])) return imprint[1] + exact.get(imprint[2])
+    if (s.endsWith('— quote the number when reporting a problem.')) return versionLine(s, false)
     if (s.includes(' · right-drag rubs out · ')) {
       var live = liveMarkHint(s)
       if (live) return live
@@ -574,7 +591,21 @@
       var stage = tr(s)
       if (stage) return stage.replace(/^Построение оболочки — (.)/, function (_, first) { return first.toUpperCase() })
     }
+    // A single-workspace build can supply its own brand and legal links.
+    // Keep the site name opaque and translate the text around the two anchors.
     if (el.matches) {
+      if (el.matches('[data-test="focus-bar"] .brand > b')) return s
+      if (el.matches('[data-test="imprint-version"]')) return versionLine(s, true) || tr(s)
+      if (el.matches('[data-test="imprint-site"]')) {
+        var site = /^This tool is part of (.+)\. That site’s $/.exec(s)
+        if (site) return 'Этот инструмент — часть сайта «' + site[1] + '». См. '
+        if (s === ' and ') return ' и '
+        if (s === ' cover it.') return ' сайта.'
+      }
+      if (el.matches('[data-test="imprint-site"] > a')) {
+        if (s === 'imprint') return 'выходные данные'
+        if (s === 'privacy policy') return 'политику конфиденциальности'
+      }
       if (/^σ [\d.]+$/.test(s) && el.matches('[data-test="draft-status"] b')) return displayLength(s)
       if (/^(MM|IN)$/.test(s) && el.matches('[data-test="draft-status"] span')) return s === 'MM' ? 'мм' : 'дюйм.'
       if (el.matches('[data-test="feature-row"] > .name')) return featureName(s)
@@ -758,6 +789,7 @@
     for (var i = 0; i < ATTRS.length; i++) {
       var a = ATTRS[i], cur = el.getAttribute(a)
       if (cur == null) continue
+      if (a === 'title' && el.matches && el.matches('[data-test="focus-bar"] .brand')) continue
       var rec = st && st[a]
       var src = rec && cur === rec.out ? rec.src : cur
       var row = a === 'title' && el.closest && el.closest('[data-test="element-row"], [data-test="feature-row"]')

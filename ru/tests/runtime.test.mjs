@@ -514,3 +514,51 @@ test('alignment dropdown includes the number of points in the right place', () =
   for (const n of [2,3]) assert.equal(tr('+ Pick '+n+' points on the scan…'), '+ Выбрать '+n+' точки на скане…')
   assert.equal(tr('It is the part’s'),'Сторона детали')
 })
+
+test('0.15.11 single-workspace settings, file rejection and privacy notices', () => {
+  const {tr} = load().window.scanrulerRu
+  assert.match(tr('How the instrument looks and behaves. It holds for as long as this page is open: this tool keeps nothing in your browser.'), /пока открыта страница/)
+  assert.match(tr('This tool opens a 3D model: STL, PLY, OBJ, 3MF, GLB or STEP.'), /только 3D-модели в форматах STL, PLY, OBJ, 3MF, GLB и STEP\./)
+  const files = 'Your files are processed entirely in your browser and are never uploaded.'
+  assert.equal(tr(files), 'Файлы обрабатываются только в вашем браузере и не отправляются на сервер.')
+  assert.match(tr(files+' The tool keeps nothing on your device: no cookies, no settings, no copy of your work.'), /не сохраняет на устройстве файлы cookie, настройки или копии ваших данных/)
+})
+
+test('tool and site names stay verbatim and link wording is scoped to the imprint', async () => {
+  let notify
+  const context = {
+    window: { __SCANRULER_RU_DICT: dict }, localStorage: { getItem: () => 'ru' },
+    document: { documentElement: {}, addEventListener() {}, querySelector() {}, querySelectorAll: () => [] },
+    MutationObserver: class { constructor(cb) { notify = cb } }
+  }
+  runInNewContext(runtime, context)
+  const label = async (selector, source) => {
+    const text = { nodeType: 3, nodeValue: source }
+    text.parentNode = { nodeType: 1, nodeName: 'SPAN', isConnected: true, childNodes: [text], getElementsByTagName: () => [],
+      matches: s => s === selector }
+    notify([{ type: 'characterData', target: text }])
+    await Promise.resolve()
+    return text.nodeValue
+  }
+  const site = '[data-test="imprint-site"]'
+  const version = 'Plane v0.15.11 — quote the number when reporting a problem.'
+  assert.equal(await label('[data-test="imprint-version"]', version), 'Plane v0.15.11 — укажите номер при сообщении о проблеме.')
+  assert.equal(await label('[data-test="focus-bar"] .brand > b','Plane'), 'Plane')
+  assert.equal(await label(site, 'This tool is part of Part.02. That site’s '), 'Этот инструмент — часть сайта «Part.02». См. ')
+  assert.equal(await label(site+' > a', 'imprint'), 'выходные данные')
+  assert.equal(await label(site+' > a', 'privacy policy'), 'политику конфиденциальности')
+  assert.equal(await label(site, ' cover it.'), ' сайта.')
+  assert.equal(await label('span', version), version)
+  assert.equal(await label('span', 'privacy policy'), 'privacy policy')
+})
+
+test('sample download failures preserve the status code and warning icon', () => {
+  const {tr} = load().window.scanrulerRu
+  const prefix = 'The sample scan could not be fetched: '
+  for (const sign of ['','⚠ ']) {
+    assert.equal(tr(sign+prefix+'404 Not Found.'),sign+'Не удалось загрузить пример скана. Ошибка 404 — файл не найден.')
+    assert.equal(tr(sign+prefix+'503.'),sign+'Не удалось загрузить пример скана. Ошибка 503.')
+    assert.equal(tr(sign+prefix+'499 Custom Error.'),sign+'Не удалось загрузить пример скана. Ошибка 499 — Custom Error.')
+    assert.match(tr(sign+'The sample scan could not be fetched. Check the connection and try again.'), /Проверьте подключение/)
+  }
+})
