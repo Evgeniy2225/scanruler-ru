@@ -145,6 +145,11 @@
       r = r.replace(/(\d)\.(\d+)(?= (?:мм|дюйм)³)/g, '$1,$2')
     }
     if (r && /^(?:[\d, ]+ triangles? · STEP at |Reference loaded — |×[\d.e+-]+ — the part |A factor of |The lengths disagree by up to )/.test(core)) r = displayLength(r)
+    if (r && /^(?:Reference loaded — |[\d,]+ points (?:selected —|— too few))/.test(core)) {
+      r = r.replace(/(Треугольников: |точек: |Точек: )([\d,]+)/, function (_, label, count) {
+        return label + count.replace(/,/g, '\u00a0')
+      })
+    }
     if (r && core.endsWith('. Settings → Agents.')) r = r.replace('.. Настройки', '. Настройки')
     if (r && core.includes('saved fit') && core.includes('could not be found again')) r = r.replace(/\.\)\./g, ').')
     return r == null ? null : m[1] + r + m[3]
@@ -393,16 +398,17 @@
   }
   // The marking toolbar appends counts, navigation and confirmation to one text node.
   function liveMarkHint(s) {
-    var m = /^(Click a face to take it for|Drag a window over|Draw a lasso around|Drag the brush over|Drag a straight line over) the (plane|cylinder|cone|sphere|circle|round|point|line|element|surface to measure|surface to fit on)(?: · (Ctrl|⌘|Cmd)-drag draws (freehand|a straight line))?(?: · ([\d,]+) points? marked)? · right-drag rubs out · Shift-drag orbits · Esc to navigate, twice to (discard|close)(?: · Enter or middle-click (saves|creates) it)?$/.exec(s)
+    var m = /^(Click a lit patch to take it for|Click a face to take it for|Drag a window over|Draw a lasso around|Drag the brush over|Drag a straight line over) the (plane|cylinder|cone|sphere|circle|round|point|line|element|surface to measure|surface to fit on)(?: · (Ctrl|⌘|Cmd)-drag draws (freehand|a straight line))?(?: · ([\d,]+) points? marked)? · right-drag rubs out · Shift-drag orbits · Esc to navigate, twice to (discard|close)(?: · Enter or middle-click (saves|creates) it)?$/.exec(s)
     if (!m) return null
     var actions = {
+      'Click a lit patch to take it for': 'Щёлкните по подсвеченному участку',
       'Click a face to take it for': 'Щёлкните по грани',
       'Drag a window over': 'Выделите рамкой',
       'Draw a lasso around': 'Обведите лассо',
       'Drag the brush over': 'Проведите кистью',
       'Drag a straight line over': 'Проведите прямую'
     }
-    var targets = {plane:'Плоскость', cylinder:'Цилиндр', cone:'Конус', sphere:'Сфера', circle:'Окружность', round:'Тор', point:'Точка', line:'Линия', element:'Элемент', 'surface to measure':'Измеряемая поверхность', 'surface to fit on':'Поверхность для подгонки'}
+    var targets = {plane:'Плоскость', cylinder:'Цилиндр', cone:'Конус', sphere:'Сфера', circle:'Окружность', round:'Тор', point:'Точка', line:'Линия', element:'Элемент', 'surface to measure':'Измеряемая поверхность', 'surface to fit on':'Поверхность для совмещения'}
     var parts = [targets[m[2]] + ' — ' + actions[m[1]].toLowerCase()]
     if (m[3]) parts.push(m[3] + (m[4] === 'freehand' ? ' + перетаскивание — от руки' : ' + перетаскивание — прямая'))
     if (m[5]) parts.push('Отмечено точек: ' + m[5].replace(/,/g, '\u00a0'))
@@ -586,6 +592,14 @@
   }, true)
 
   function trText(el, s) {
+    // In the 2D help these bold labels form a single sentence.
+    if ((s === 'picked' || s === 'constructed') && el.matches && el.matches('.infocard p > b') &&
+        el.parentNode && el.parentNode.firstChild && norm(srcOf(el.parentNode.firstChild)) === 'An element is') {
+      return s === 'picked' ? 'по точкам' : 'построением'
+    }
+    // A project or a part may itself be named Smart.
+    if (s === 'Smart' && el.matches && (el.matches('[data-test="mark-smart"]') ||
+        el.matches('[data-test="pick-smart"]') || el.matches('.infocard p > b'))) return 'Умный выбор'
     // The workspace card already names the operation. Keep the full label in the status bar.
     if (s.startsWith('Wrapping — ') && el.matches && el.matches('[data-test="workspace-busy"] .busynote')) {
       var stage = tr(s)

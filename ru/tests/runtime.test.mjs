@@ -540,6 +540,9 @@ test('tool and site names stay verbatim and link wording is scoped to the imprin
     await Promise.resolve()
     return text.nodeValue
   }
+  for (const selector of ['[data-test="mark-smart"]', '[data-test="pick-smart"]', '.infocard p > b'])
+    assert.equal(await label(selector, 'Smart'), 'Умный выбор')
+  assert.equal(await label('span', 'Smart'), 'Smart')
   const site = '[data-test="imprint-site"]'
   const version = 'Plane v0.15.11 — quote the number when reporting a problem.'
   assert.equal(await label('[data-test="imprint-version"]', version), 'Plane v0.15.11 — укажите номер при сообщении о проблеме.')
@@ -561,4 +564,51 @@ test('sample download failures preserve the status code and warning icon', () =>
     assert.equal(tr(sign+prefix+'499 Custom Error.'),sign+'Не удалось загрузить пример скана. Ошибка 499 — Custom Error.')
     assert.match(tr(sign+'The sample scan could not be fetched. Check the connection and try again.'), /Проверьте подключение/)
   }
+})
+
+test('Smart distinguishes marking a patch from picking one for alignment', () => {
+  const {tr} = load().window.scanrulerRu
+  const prefix = 'Point at a triangle: the plane, cylinder or other surface it lies on lights up, and a click '
+  assert.match(tr(prefix + 'marks it'), /отметить этот участок/)
+  assert.match(tr(prefix + 'selects it'), /выделить этот участок для совмещения/)
+  assert.match(tr('Left-click marks the patch that is lit, right-click rubs it out.'), /правая снимает отметку/)
+  assert.equal(tr('Smart'), null)
+})
+
+test('Smart viewport hint retains targets, counters, navigation and confirmation', () => {
+  const {tr} = load().window.scanrulerRu
+  const hint = 'Click a lit patch to take it for the '
+  const end = ' · right-drag rubs out · Shift-drag orbits · Esc to navigate, twice to '
+  assert.match(tr(hint+'cylinder'+end+'discard'), /^Цилиндр — щёлкните по подсвеченному участку · ПКМ.*Shift.*Esc.*отменить$/)
+  assert.match(tr(hint+'plane · 1 point marked'+end+'discard · Enter or middle-click creates it'), /Плоскость.*Отмечено точек: 1 .*Enter.*создать$/)
+  assert.match(tr(hint+'sphere · 2,043 points marked'+end+'discard · Enter or middle-click saves it'), /Сфера.*2 043.*Enter.*сохранить$/)
+  for (const target of ['surface to fit on','surface to measure'])
+    assert.match(tr(hint+target+end+'close'), /подсвеченному участку.*закрыть$/)
+  assert.equal(tr('Click a lit patch to take it for Smart.step'), null)
+})
+
+test('alignment counts keep thousands separate from decimal fractions', () => {
+  const {tr} = load().window.scanrulerRu
+  assert.match(tr('Reference loaded — 1,584 triangles. Check it is the right part, then align the scan to it.'), /Треугольников: 1 584\./)
+  assert.equal(tr('2,345 points selected — only these are fitted'), 'Для совмещения выбрано точек: 2 345')
+  assert.match(tr('1 point — too few to fit on, select more or clear it'), /^Точек: 1\./)
+})
+
+test('calibration, alignment and DXF help respect the selected units', () => {
+  const {tr} = load().window.scanrulerRu
+  for (const [unit, word] of [['in', 'дюймах'], ['mm', 'миллиметрах']]) {
+    const dxf = Object.keys(dict).find(k => k.startsWith('Save the sheet as a DXF for CAD — ' + (unit === 'in' ? 'inches' : 'millimetres')))
+    assert.ok(tr(dxf).includes(word))
+    assert.ok(tr('How far to move the part ('+unit+') and how far to turn it (°) along the global axes.').includes(word))
+  }
+  assert.equal(tr('Agent: turned away'), 'Агент отклонил подключение')
+  assert.equal(tr('Agent: listening'), 'Агент: ожидание подключения')
+  assert.equal(tr('Agent: connected'), 'Агент подключён')
+})
+
+test('local alignment instructions keep both point counts and the orbit shortcut', () => {
+  const {tr} = load().window.scanrulerRu
+  assert.match(tr('Drag on the scan to mark the surface to fit on — at least 50 points. Right-drag rubs out, Shift-drag still orbits.'), /число точек: 50.*ПКМ.*Shift/)
+  assert.match(tr('Mark more surface — a local fit needs at least 50 marked points, and this selection has 7.'), /совмещения: 50.*Отмечено: 7/)
+  assert.match(tr('Select more surface — a fit needs at least 12 selected points, and this selection has 3. Clear the selection to fit on the whole scan.'), /12.*Выбрано: 3.*весь скан/)
 })
