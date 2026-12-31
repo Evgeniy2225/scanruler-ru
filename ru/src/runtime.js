@@ -398,7 +398,7 @@
   }
   // The marking toolbar appends counts, navigation and confirmation to one text node.
   function liveMarkHint(s) {
-    var m = /^(Click a lit patch to take it for|Click a face to take it for|Drag a window over|Draw a lasso around|Drag the brush over|Drag a straight line over) the (plane|cylinder|cone|sphere|circle|round|point|line|element|surface to measure|surface to fit on)(?: · (Ctrl|⌘|Cmd)-drag draws (freehand|a straight line))?(?: · ([\d,]+) points? marked)? · right-drag rubs out · Shift-drag orbits · Esc to navigate, twice to (discard|close)(?: · Enter or middle-click (saves|creates) it)?$/.exec(s)
+    var m = /^(Click a lit patch to take it for|Click a face to take it for|Drag a window over|Draw a lasso around|Drag the brush over|Drag a straight line over) the (plane|cylinder|cone|sphere|circle|round|point|line|element|surface to measure|surface to fit on)(?: · (Ctrl|⌘|Cmd)-drag draws (freehand|a straight line))?(?: · ([\d,]+) points? marked)? · (?:right|Alt)-drag rubs out · Shift-drag orbits · Esc to navigate, twice to (discard|close)(?: · Enter or middle-click (saves|creates) it)?$/.exec(s)
     if (!m) return null
     var actions = {
       'Click a lit patch to take it for': 'Щёлкните по подсвеченному участку',
@@ -412,7 +412,11 @@
     var parts = [targets[m[2]] + ' — ' + actions[m[1]].toLowerCase()]
     if (m[3]) parts.push(m[3] + (m[4] === 'freehand' ? ' + перетаскивание — от руки' : ' + перетаскивание — прямая'))
     if (m[5]) parts.push('Отмечено точек: ' + m[5].replace(/,/g, '\u00a0'))
-    parts.push('ПКМ — стереть', 'Shift + перетаскивание — вращать', 'Esc — навигация, дважды — ' + (m[6] === 'close' ? 'закрыть' : 'отменить'))
+    var erase = 'ПКМ — стереть'
+    if (s.includes(' · Alt-drag rubs out · ')) {
+      erase = m[1].startsWith('Click ') ? 'Alt + ЛКМ или щелчок ПКМ — снять отметку' : 'Alt + ЛКМ — стереть'
+    }
+    parts.push(erase, 'Shift + перетаскивание — вращать', 'Esc — навигация, дважды — ' + (m[6] === 'close' ? 'закрыть' : 'отменить'))
     if (m[7]) parts.push('Enter или средняя кнопка мыши — ' + (m[7] === 'saves' ? 'сохранить' : 'создать'))
     return parts.join(' · ')
   }
@@ -449,6 +453,9 @@
     return s
   }
   function structuredText(s) {
+    var faces = /^([\d,]+) faces?( found)? on ([\d,]+) triangles?(?: · ([\d.]+) s|\.)$/.exec(s)
+    if (faces) return (faces[2] ? 'Найдено граней: ' : 'Граней: ') + faces[1].replace(/,/g, '\u00a0') +
+      ' · треугольников: ' + faces[3].replace(/,/g, '\u00a0') + (faces[4] ? ' · ' + displayLength(faces[4]) + ' с' : '.')
     // The status bar adds the warning sign before the same sample error.
     var sample = /^(⚠ )?The sample scan could not be fetched: (\d{3})(?: (.+))?\.$/.exec(s)
     if (sample) {
@@ -471,7 +478,7 @@
       (reading[3] ? ', отклонение от среднего ' + displayLength(reading[3]) : '')
 
     if (s.endsWith('— quote the number when reporting a problem.')) return versionLine(s, false)
-    if (s.includes(' · right-drag rubs out · ')) {
+    if (s.includes(' · right-drag rubs out · ') || s.includes(' · Alt-drag rubs out · ')) {
       var live = liveMarkHint(s)
       if (live) return live
     }
@@ -592,6 +599,33 @@
   }, true)
 
   function trText(el, s) {
+    if (el.matches) {
+      if (/^σ [\d.]+ (mm|in)$/.test(s) && el.matches('[data-test="element-row"] b')) return displayLength(s)
+      if (s === 'Solid' && el.matches('.sec-head:has(+ [data-test="stl2cad-build"]), [data-test="stl2cad-view-solid"] + span')) return 'Тело'
+      if (s === 'Smart' && el.matches('[data-test="stl2cad-tool-smart"]')) return 'Умный выбор'
+      if (s === 'Remove' && el.matches('[data-test="stl2cad-tool-remove"]')) return 'Исключить'
+      if (s === 'Merge' && el.matches('[data-test="stl2cad-tool-merge"]')) return 'Объединить'
+      if ((s === 'An ' || s.trim() === 'instead.') && el.matches('.infocard p') &&
+          el.querySelector && el.querySelector('b') && el.querySelector('b').textContent === 'STL') return s === 'An ' ? 'Файл ' : '.'
+      // The toolbar can invert the left button without changing the English text.
+      if (el.ownerDocument && (s.includes('Alt-drag') || s.startsWith('Left-click marks ') ||
+          (s.startsWith('Drag over the ') && s.endsWith(' to mark it.')))) {
+        if (s.startsWith('Left-drag selects,') && el.ownerDocument.querySelector('[data-test="pick-erase"][aria-pressed="true"]'))
+          return 'ЛКМ — снять выделение, Alt + ЛКМ — добавить, Shift + перетаскивание — вращать. Затем нажмите «Выбрать точки».'
+        if (el.ownerDocument.querySelector('[data-test="mark-erase"][aria-pressed="true"]')) {
+          if (s === 'Left-click marks a face, right-click rubs one out.' ||
+              s === 'Left-click marks the patch that is lit, right-click rubs it out.')
+            return 'Щелчок ЛКМ или ПКМ снимает отметку. Alt + ЛКМ добавляет её.'
+          if (s === 'Left-drag marks, Alt-drag rubs out.') return 'ЛКМ стирает разметку, Alt + ЛКМ добавляет точки.'
+          if (s === 'Keep marking to add more; Alt-drag rubs out.' || s.startsWith('Drag over the '))
+            return 'Включено стирание. Чтобы добавить точки, удерживайте Alt.'
+          if (s.startsWith('Drag on the scan to mark the surface to fit on') || s.includes(' · Alt-drag rubs out · ')) {
+            var marking = tr(s)
+            if (marking) return marking.replace(/Alt \+ ЛКМ (?:или щелчок ПКМ — снять отметку|— стереть|— снять отметку)/, 'ЛКМ — стереть, Alt + ЛКМ — добавить')
+          }
+        }
+      }
+    }
     // In the 2D help these bold labels form a single sentence.
     if ((s === 'picked' || s === 'constructed') && el.matches && el.matches('.infocard p > b') &&
         el.parentNode && el.parentNode.firstChild && norm(srcOf(el.parentNode.firstChild)) === 'An element is') {
@@ -874,6 +908,11 @@
         if (st && m.target.nodeValue === st.out) continue
         queue(m.target.parentNode)
       } else if (m.type === 'attributes') {
+        if (m.attributeName === 'aria-pressed') {
+          if (m.target.matches('[data-test="mark-erase"], [data-test="pick-erase"]'))
+            document.querySelectorAll('.hintchip, p.hint, .splitstep').forEach(queue)
+          continue
+        }
         var as = attrState.get(m.target), rec = as && as[m.attributeName]
         if (rec && m.target.getAttribute(m.attributeName) === rec.out) continue
         queue(m.target)
@@ -946,7 +985,7 @@
   function translatePage() {
     walk(document.documentElement)
     fitHelpCards()
-    mo.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS })
+    mo.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS.concat('aria-pressed') })
     syncPicker()
   }
   function start() {

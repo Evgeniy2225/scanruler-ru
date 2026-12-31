@@ -27,8 +27,6 @@ const header = `// ==UserScript==
 // @version      ${pkg.version}
 // @description  Русификатор интерфейса ScanRuler by CNC Kitchen. Alt+Shift+L — RU/EN.
 // @match        https://scanruler.com/*
-// @match        http://127.0.0.1/*
-// @match        http://localhost/*
 // @run-at       document-start
 // @grant        none
 // ==/UserScript==

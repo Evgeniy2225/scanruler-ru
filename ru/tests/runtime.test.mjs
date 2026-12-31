@@ -612,3 +612,33 @@ test('local alignment instructions keep both point counts and the orbit shortcut
   assert.match(tr('Mark more surface — a local fit needs at least 50 marked points, and this selection has 7.'), /совмещения: 50.*Отмечено: 7/)
   assert.match(tr('Select more surface — a fit needs at least 12 selected points, and this selection has 3. Clear the selection to fit on the whole scan.'), /12.*Выбрано: 3.*весь скан/)
 })
+
+test('0.15.14 marking hints preserve counts, modifiers and the previous right-drag bindings', () => {
+  const {tr} = load().window.scanrulerRu
+  for (const [count,display] of [['',''],[' · 1 point marked','1'],[' · 2,345 points marked','2 345']]) {
+    const line = 'Drag the brush over the cylinder · Ctrl-drag draws a straight line'+count+' · Alt-drag rubs out · Shift-drag orbits · Esc to navigate, twice to discard · Enter or middle-click creates it'
+    const ru = tr(line)
+    assert.match(ru,/Цилиндр.*Ctrl.*Alt \+ ЛКМ.*Shift.*Esc.*Enter.*создать/)
+    assert.equal(ru.includes('Отмечено точек:'),!!display)
+    if (display) assert.ok(ru.includes('Отмечено точек: '+display))
+    assert.match(tr(line.replace('Alt-drag','right-drag')),/ПКМ — стереть/)
+  }
+  for (const what of ['a lit patch','a face']) {
+    assert.match(tr('Click '+what+' to take it for the surface to fit on · Alt-drag rubs out · Shift-drag orbits · Esc to navigate, twice to close'), /Alt.*щелчок ПКМ.*Shift.*Esc.*закрыть/)
+  }
+  assert.match(tr('Left-drag marks, Alt-drag rubs out.'), /Alt/)
+  assert.doesNotMatch(tr('Left-drag marks, right-drag rubs out.'), /Alt/)
+  const help = Object.keys(dict).find(k=>k.startsWith('While a tool is live it takes the plain left-drag'))
+  for (const mod of ['Ctrl','⌘']) assert.ok(tr(help.replace('{0}',mod)).includes(mod))
+  assert.match(tr('Drag on the scan to mark the surface to fit on — at least 50 points. Alt-drag rubs out, Shift-drag still orbits.'),/50.*Alt.*Shift/)
+})
+test('browser script is limited to the public ScanRuler site', () => {
+  const header = readFileSync(new URL('scanruler-ru.user.js',root),'utf8').split('// ==/UserScript==')[0]
+  assert.deepEqual([...header.matchAll(/^\/\/ @(?:match|include)\s+(\S+)/gm)].map(m=>m[1]),['https://scanruler.com/*'])
+})
+
+test('STL face count, grouped triangles and elapsed seconds', () => {
+  const { tr } = load().window.scanrulerRu
+  assert.equal(tr('7 faces on 1,584 triangles · 0.2 s'), 'Граней: 7 · треугольников: 1 584 · 0,2 с')
+  assert.equal(tr('1 face found on 10 triangles.'), 'Найдено граней: 1 · треугольников: 10.')
+})
