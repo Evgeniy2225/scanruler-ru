@@ -1,0 +1,43 @@
+name: Проверка ScanRuler RU
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scanruler-compatibility
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    if: github.repository == 'Evgeniy2225/scanruler-ru' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tasks: ${{ steps.list.outputs.tasks }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - id: list
+        name: Проверить стабильные релизы
+        run: node tools/ci/releases.mjs discover
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  check:
+    needs: discover
+    if: needs.discover.outputs.tasks != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        task: ${{ fromJSON(needs.discover.outputs.tasks) }}
+    name: ScanRuler ${{ matrix.task.app }} + RU ${{ matrix.task.version }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/check-pair.yml
+    with:
+      plan: ${{ toJSON(matrix.task) }}
