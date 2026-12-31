@@ -99,20 +99,60 @@ export async function offerUpdates(results, { ask, install, log = console.log })
   return changed
 }
 
-// The installed manifest is authoritative for an app-only update. For a
-// language pack update use the manifest at that exact release tag, never main.
-export function testedWith(pkg, version) {
-  return pkg?.name === 'scanruler-ru' && Array.isArray(pkg.testedScanRuler) &&
-    /^\d+\.\d+\.\d+$/.test(version) && pkg.testedScanRuler.includes(version)
+// main may extend a specific pack's compatibility, never its version, tag,
+// download URL or code. Keep the release's own manifest as the offline baseline.
+const COMPATIBILITY_URL = 'https://raw.githubusercontent.com/Evgeniy2225/scanruler-ru/main/compatibility.json'
+const stable = v => typeof v === 'string' && /^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}$/.test(v)
+const validList = versions => Array.isArray(versions) && versions.every(stable)
+
+export function parseCompatibility(data) {
+  const entries = data?.additional
+  if (data?.schemaVersion !== 1 || !entries || typeof entries !== 'object' || Array.isArray(entries) ||
+      !Object.entries(entries).every(([version, list]) => stable(version) && validList(list))) {
+    throw new Error('Неверный формат compatibility.json.')
+  }
+  return entries
 }
 
-export function firstRelease(pkg) {
-  const versions = pkg?.testedScanRuler
-  if (!Array.isArray(versions) || !versions.length || !versions.every(v => testedWith(pkg, v))) {
-    throw new Error('В русификаторе не указана проверенная версия ScanRuler.')
-  }
+async function loadCompatibility({ fetchImpl = fetch, signal = AbortSignal.timeout(TIMEOUT_MS) } = {}) {
+  try {
+    const response = await fetchImpl(COMPATIBILITY_URL, { signal, redirect: 'error', cache: 'no-store' })
+    if (response.ok) return parseCompatibility(await response.json())
+  } catch { /* Missing or malformed supplemental data cannot authorize an update. */ }
+  return null
+}
+
+function testedVersions(pkg, additional) {
+  if (pkg?.name !== 'scanruler-ru' || !validList(pkg.testedScanRuler) || !pkg.testedScanRuler.length) return []
+  const extra = stable(pkg.version) && additional?.[pkg.version]
+  return extra ? pkg.testedScanRuler.concat(extra) : pkg.testedScanRuler
+}
+
+export function testedWith(pkg, version, additional) {
+  return stable(version) && testedVersions(pkg, additional).includes(version)
+}
+
+// Re-read the list at installation time, using the actual local or extracted
+// pack, even if the pair was approved when the console prompt was displayed.
+export async function confirmCompatibility(pkg, version, options) {
+  return testedWith(pkg, version) || testedWith(pkg, version, await loadCompatibility(options))
+}
+
+export function firstRelease(pkg, additional) {
+  const versions = testedVersions(pkg, additional)
+  if (!versions.length) throw new Error('В русификаторе не указана проверенная версия ScanRuler.')
   const version = [...versions].sort(compareVersions).at(-1)
   return { version, tag: 'v' + version }
+}
+
+export async function firstInstallRelease(pkg, options) {
+  const baseline = firstRelease(pkg)
+  const additional = await loadCompatibility(options)
+  if (!additional) {
+    console.log('[i] Дополнительный список совместимости недоступен. Использую версию из комплекта.')
+    return baseline
+  }
+  return firstRelease(pkg, additional)
 }
 
 export async function planUpdates([app, ru], { readManifest = readFile, fetchImpl = fetch, signal = AbortSignal.timeout(TIMEOUT_MS) } = {}) {
@@ -126,26 +166,37 @@ export async function planUpdates([app, ru], { readManifest = readFile, fetchImp
   const [program, pack] = local
   const deferred = (r, why) => ({ message: '[i] ' + r.component.name + ' ' + r.version + ': ' + why + '. Установка отложена.' })
   const results = [app, ru]
-  if (app.component && (!program || program.version !== app.installed || !testedWith(pack, app.version))) {
+  const needsList = program && pack && (!testedWith(pack, program.version) ||
+    (app.component && !testedWith(pack, app.version)) || ru.component)
+  const extraRequest = needsList ? loadCompatibility({ fetchImpl, signal }) : undefined
+  let candidate
+  if (ru.component && program && pack && pack.version === ru.installed &&
+      stable(ru.version) && (ru.tag === ru.version || ru.tag === 'v' + ru.version)) {
+    try {
+      const response = await fetchImpl('https://raw.githubusercontent.com/Evgeniy2225/scanruler-ru/' + ru.tag + '/ru/package.json', { signal, redirect: 'error' })
+      if (response.ok) candidate = await response.json()
+    } catch { /* Never substitute main for the tagged manifest. */ }
+  }
+  const additional = await extraRequest
+  if (additional === null) {
+    results.push({ message: '[i] Дополнительный список совместимости недоступен. Проверка по данным из комплектов.' })
+  }
+  if (app.component && (!program || program.version !== app.installed ||
+      (app.tag !== app.version && app.tag !== 'v' + app.version) || !testedWith(pack, app.version, additional))) {
     results[0] = deferred(app, 'совместимость с установленным русификатором не подтверждена')
+  } else if (app.component && !testedWith(pack, app.version)) {
+    results.push({ message: '[OK] Совместимость ScanRuler ' + app.version + ' и русификатора ' + pack.version + ' подтверждена на GitHub.' })
   }
   if (ru.component) {
-    let candidate
-    if (program && pack && pack.version === ru.installed && /^v?\d+\.\d+\.\d+$/.test(ru.tag) && ru.tag.replace(/^v/, '') === ru.version) {
-      try {
-        const response = await fetchImpl('https://raw.githubusercontent.com/Evgeniy2225/scanruler-ru/' + ru.tag + '/ru/package.json', { signal, redirect: 'error' })
-        if (response.ok) candidate = await response.json()
-      } catch { /* Keep the installed version on timeout or unavailable metadata. */ }
-    }
-    if (candidate?.version !== ru.version || !testedWith(candidate, program?.version)) {
+    if (candidate?.version !== ru.version || !testedWith(candidate, program?.version, additional)) {
       results[1] = deferred(ru, 'совместимость с установленной программой не подтверждена')
-    } else if (results[0].component && !testedWith(candidate, app.version)) {
+    } else if (results[0].component && !testedWith(candidate, app.version, additional)) {
       // Each prompt can be declined independently. Do not offer two choices
       // whose combination is untested; prefer the current language pack.
       results[1] = deferred(ru, 'сначала выберите версию программы и повторите проверку')
     }
   }
-  if (program && pack && !testedWith(pack, program.version)) {
+  if (program && pack && !testedWith(pack, program.version, additional)) {
     results.push({ message: '[?] Совместимость ScanRuler ' + program.version + ' и русификатора ' + pack.version + ' не подтверждена.' })
   }
   return results

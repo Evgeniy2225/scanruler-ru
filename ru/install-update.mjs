@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
-import { compareVersions, parseVersion, testedWith } from './check-updates.mjs'
+import { compareVersions, parseVersion, confirmCompatibility } from './check-updates.mjs'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const BATS = ['Запустить ScanRuler.bat', 'Обновить ScanRuler.bat', 'Подключить Claude.bat', 'Подключить ChatGPT.bat', 'Установить ScanRuler.bat']
 const exists = path => stat(path).then(() => true, () => false)
@@ -82,7 +82,7 @@ try {
   const pkg = JSON.parse(await readFile(join(extracted,'ru/package.json'), 'utf8'))
   if (pkg.name !== 'scanruler-ru' || pkg.version !== update.version) throw new Error('Версия в архиве не соответствует релизу')
   const app = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
-  if (app.name !== 'scanruler' || !testedWith(pkg, app.version)) throw new Error('Архив не проверен с установленной версией ScanRuler.')
+  if (app.name !== 'scanruler' || !(await confirmCompatibility(pkg, app.version))) throw new Error('Архив не проверен с установленной версией ScanRuler.')
   for (const name of ['ru/apply.mjs','ru/scanruler-ru.js',...BATS]) if (!await exists(join(extracted,name))) throw new Error(`В архиве нет ${name}`)
   // Prepare the translated page before replacing anything in the installation.
   const names = ['ru', ...BATS]
@@ -136,7 +136,7 @@ async function installApp(update, root, temp) {
 export async function installUpdate(update, root = ROOT) {
   root = resolve(root)
   parseVersion(update.version)
-  if (compareVersions(update.version,update.installed) <= 0 || !/^v?\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/.test(update.tag)) throw new Error('Некорректная версия обновления')
+  if ((update.tag !== update.version && update.tag !== 'v' + update.version) || compareVersions(update.version,update.installed) <= 0 || !/^v?\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/.test(update.tag)) throw new Error('Некорректная версия обновления')
   const local = JSON.parse(await readFile(join(root,update.component.packageName === 'scanruler' ? 'package.json' : 'ru/package.json'),'utf8'))
   if (local.version !== update.installed) throw new Error('Установленная версия изменилась; повторите запуск')
   const lockPath = join(root, '.scanruler-update.lock')
@@ -148,7 +148,7 @@ export async function installUpdate(update, root = ROOT) {
     temp = await mkdtemp(join(tempBase,'scanruler-update-'))
     if (update.component.repo === 'CNCKitchen/scanruler') {
       const pack = JSON.parse(await readFile(join(root, 'ru/package.json'), 'utf8'))
-      if (!testedWith(pack, update.version)) throw new Error('Русификатор не проверен с этой версией ScanRuler.')
+      if (!(await confirmCompatibility(pack, update.version))) throw new Error('Русификатор не проверен с этой версией ScanRuler.')
       await installApp(update,root,temp)
     }
     else if (update.component.repo === 'Evgeniy2225/scanruler-ru') await installRu(update,root,temp)

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ScanRuler RU — русский интерфейс
 // @namespace    scanruler-ru
-// @version      0.1.30
+// @version      0.1.31
 // @description  Русификатор интерфейса ScanRuler by CNC Kitchen. Alt+Shift+L — RU/EN.
 // @match        https://scanruler.com/*
 // @run-at       document-start

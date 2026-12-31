@@ -2,7 +2,7 @@
 import { access, lstat, readdir, mkdtemp, rename, rmdir, readFile, open, unlink } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { firstRelease, isYes } from './check-updates.mjs'
+import { firstInstallRelease, isYes } from './check-updates.mjs'
 import { run } from './install-update.mjs'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const exists = path => lstat(path).then(() => true, error => { if (error.code === 'ENOENT') return false; throw error })
@@ -35,7 +35,7 @@ export async function installScanRuler(root = ROOT) {
   await run('git', ['--version'], root)
   const ru = JSON.parse(await readFile(join(root, 'ru/package.json'), 'utf8'))
   if (ru.name !== 'scanruler-ru') throw new Error('Рядом с BAT-файлом должна находиться папка ru из архива русификатора.')
-  const release = firstRelease(ru)
+  const release = await firstInstallRelease(ru)
   const lockPath = join(root, '.scanruler-install.lock')
   const lock = await open(lockPath, 'wx').catch(() => { throw new Error('Другая установка уже запущена или остался файл .scanruler-install.lock. Проверьте другие окна установки.') })
   let stage
